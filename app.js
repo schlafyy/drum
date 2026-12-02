@@ -1,4 +1,4 @@
-import { routeFeatures, fmtDuration } from './route.js';
+import { routeFeatures, fmtDuration, fmtDistance, spokenDistance, cumulative, locate } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
 const REFRESH_MS = 5 * 60 * 1000; // re-check traffic every 5 minutes
@@ -18,8 +18,8 @@ const geo = new maplibregl.GeolocateControl({
 });
 map.addControl(geo, 'bottom-right');
 
-let here = null, dest = null, timer = null, lock = null;
-geo.on('geolocate', p => { here = p.coords; });
+let here = null, dest = null, timer = null, lock = null, trip = null, driving = false;
+geo.on('geolocate', p => { here = p.coords; if (driving && trip) drive(p.coords); });
 
 map.on('load', () => {
   geo.trigger();
@@ -95,34 +95,119 @@ const currentPosition = () => new Promise((ok, fail) =>
 
 async function route(fit) {
   const from = here || await currentPosition();
-  const data = await api(`routing/1/calculateRoute/${from.latitude},${from.longitude}:${dest.lat},${dest.lon}/json?traffic=true&sectionType=traffic&instructionsType=text&language=${LANG}`);
+  // the direction we're driving, so a re-route doesn't start with a U-turn
+  const heading = from.speed > 2 && Number.isFinite(from.heading) ? `&vehicleHeading=${Math.round(from.heading)}` : '';
+  const data = await api(`routing/1/calculateRoute/${from.latitude},${from.longitude}:${dest.lat},${dest.lon}/json?traffic=true&sectionType=traffic&instructionsType=text&language=${LANG}${heading}`);
   if (!dest) return; // ended while waiting
   const r = data.routes[0], s = r.summary;
   const points = r.legs.flatMap(l => l.points);
   map.getSource('route').setData(routeFeatures(points, r.sections));
-
-  const arrive = new Date(s.arrivalTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const jams = r.sections.filter(x => x.sectionType === 'TRAFFIC').length;
-  $('#eta').textContent = `${fmtDuration(s.travelTimeInSeconds)} · ${arrive}`;
-  $('#info').textContent = [
-    `${(s.lengthInMeters / 1000).toFixed(s.lengthInMeters < 10000 ? 1 : 0)} km`,
-    s.trafficDelayInSeconds >= 60 ? `+${fmtDuration(s.trafficDelayInSeconds)} traffic` : 'no traffic delays',
-    jams ? `${jams} slowdown${jams > 1 ? 's' : ''}` : '',
-  ].filter(Boolean).join(' · ');
+  trip = {
+    points, cum: cumulative(points), steps: r.guidance?.instructions ?? [],
+    total: s.lengthInMeters, time: s.travelTimeInSeconds, delay: s.trafficDelayInSeconds,
+    jams: r.sections.filter(x => x.sectionType === 'TRAFFIC').length,
+    i: 0, off: 0, spoken: new Set(),
+  };
+  showTrip(s.lengthInMeters, s.travelTimeInSeconds);
   card.hidden = false;
 
   if (fit) {
     const b = new maplibregl.LngLatBounds();
     points.forEach(p => b.extend([p.longitude, p.latitude]));
-    map.jumpTo({ center: map.getCenter() }); // a non-zoom move takes the locate button out of "follow me", which would snap back to you
-    map.fitBounds(b, { padding: { top: 90, bottom: 160, left: 40, right: 40 } });
+    unfollow();
+    map.fitBounds(b, { padding: { top: 90, bottom: 220, left: 40, right: 40 } });
   }
 }
 
+function showTrip(metres, seconds) {
+  const arrive = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  $('#eta').textContent = `${fmtDuration(seconds)} · ${arrive}`;
+  $('#info').textContent = [
+    `${(metres / 1000).toFixed(metres < 10000 ? 1 : 0)} km`,
+    trip.delay >= 60 ? `+${fmtDuration(trip.delay)} traffic` : 'no traffic delays',
+    trip.jams ? `${trip.jams} slowdown${trip.jams > 1 ? 's' : ''}` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+// A move without zooming takes the locate button out of "follow me", which would fight our camera.
+const unfollow = () => map.jumpTo({ center: map.getCenter() });
+
+// --- Driving ---
+function say(text) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-GB';
+  speechSynthesis.cancel(); // the newest instruction wins
+  speechSynthesis.speak(u);
+}
+
+$('#go').onclick = () => {
+  driving = true;
+  document.body.classList.add('driving');
+  $('#next').hidden = false;
+  say('Starting route'); // iPhone only allows speech after a tap, this unlocks it
+  unfollow();
+  if (here) drive(here);
+};
+
+let rerouted = 0;
+function drive(c) {
+  const t = trip;
+  const at = locate(t.points, t.cum, c, t.i);
+  t.i = at.index;
+
+  // Off the route for 3 GPS fixes in a row: ask for a new route (at most every 20 s).
+  if (at.offBy > Math.max(50, c.accuracy)) {
+    if (++t.off >= 3 && Date.now() - rerouted > 20000) {
+      rerouted = Date.now();
+      say('Rerouting');
+      route(false).catch(() => {}); // no signal: tried again 20 s later
+    }
+  } else t.off = 0;
+
+  const left = Math.max(0, t.total - at.along);
+  showTrip(left, t.time * left / t.total);
+
+  const v = Math.max(c.speed || 0, 8); // m/s, at least ~30 km/h so warnings never come too late
+  const k = t.steps.findIndex(x => x.routeOffsetInMeters > at.along);
+  const step = t.steps[k];
+  if (step) {
+    const dist = step.routeOffsetInMeters - at.along;
+    const soon = Math.max(300, v * 25), now = Math.max(40, v * 5);
+    $('#ndist').textContent = fmtDistance(dist);
+    $('#nmsg').textContent = step.message;
+    if (dist <= now && !t.spoken.has(k + 'now')) {
+      t.spoken.add(k + 'now').add(k + 'soon');
+      say(step.message);
+    } else if (dist <= soon && dist > now * 1.5 && !t.spoken.has(k + 'soon')) {
+      t.spoken.add(k + 'soon');
+      say(step.instructionType === 'LOCATION_ARRIVAL'
+        ? `Your destination is in ${spokenDistance(dist)}`
+        : `In ${spokenDistance(dist)}, ${step.message}`);
+    }
+  } else {
+    $('#ndist').textContent = '';
+    $('#nmsg').textContent = 'You have arrived';
+  }
+
+  map.easeTo({
+    center: [c.longitude, c.latitude],
+    bearing: c.speed > 2 && Number.isFinite(c.heading) ? c.heading : map.getBearing(),
+    pitch: 50,
+    zoom: v > 20 ? 15 : 16.5,
+    padding: { top: 300, bottom: 0, left: 0, right: 0 }, // puts you low on the screen, road ahead visible
+    duration: 900,
+  });
+}
+
 $('#clear').onclick = () => {
-  dest = null;
+  dest = trip = null;
+  driving = false;
+  document.body.classList.remove('driving');
+  $('#next').hidden = true;
+  speechSynthesis.cancel();
   clearInterval(timer);
   map.getSource('route').setData(routeFeatures([]));
+  map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
   card.hidden = true;
   q.value = '';
   lock?.release();

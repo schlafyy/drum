@@ -23,9 +23,16 @@
   #card { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px); padding: 14px 16px; background: #111827; color: #fff; border-radius: 16px; box-shadow: 0 2px 12px #0006; }
   #eta { font-size: 28px; font-weight: 700; }
   #info { color: #cbd5e1; margin-top: 4px; }
-  #clear { position: absolute; top: 14px; right: 14px; padding: 8px 12px; border: 0; border-radius: 10px; background: #dc2626; color: #fff; font-size: 15px; }
+  #btns { display: flex; gap: 10px; margin-top: 12px; }
+  #btns button { flex: 1; padding: 12px; border: 0; border-radius: 12px; color: #fff; font-size: 18px; font-weight: 600; }
+  #go { background: #16a34a; }
+  #clear { background: #dc2626; }
+  #next { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 10px; right: 10px; padding: 14px 16px; background: #065f46; color: #fff; border-radius: 16px; box-shadow: 0 2px 12px #0006; }
+  #ndist { font-size: 32px; font-weight: 700; }
+  #nmsg { font-size: 19px; margin-top: 2px; }
+  body.driving #top, body.driving #go { display: none; }
   #toast { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); padding: 10px 16px; background: #000c; color: #fff; border-radius: 10px; }
-  .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 130px); }
+  .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 190px); }
 </style>
 </head>
 <body>
@@ -38,8 +45,9 @@
 <div id="card" hidden>
   <div id="eta"></div>
   <div id="info"></div>
-  <button id="clear">End</button>
+  <div id="btns"><button id="go">Go</button><button id="clear">End</button></div>
 </div>
+<div id="next" hidden><div id="ndist"></div><div id="nmsg"></div></div>
 <div id="toast" hidden></div>
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script type="module" src="app.js"></script>
