@@ -27,7 +27,9 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  e.respondWith(fetch(req).then(res => {
+  // no-cache: ask GitHub whether the file changed instead of using its 10-minute cached copy
+  const fresh = url.origin === location.origin ? fetch(req.url, { cache: 'no-cache' }) : fetch(req);
+  e.respondWith(fresh.then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(APP).then(c => c.put(req, copy)); }
     return res;
   }).catch(() => caches.match(req, { ignoreSearch: url.origin === location.origin })));

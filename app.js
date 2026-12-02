@@ -245,4 +245,11 @@ document.addEventListener('visibilitychange', () => {
   if (dest && document.visibilityState === 'visible') keepAwake();
 });
 
+// Home-screen apps have no reload button: reopening the app with no route open loads the newest version.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (!dest && Date.now() - hiddenAt > 60000) location.reload();
+});
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
