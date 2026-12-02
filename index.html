@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111827">
+<title>Drum</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<style>
+  html, body { margin: 0; height: 100%; font: 16px -apple-system, system-ui, sans-serif; }
+  #map { position: fixed; inset: 0; }
+  #top { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+  #q { flex: 1; font-size: 17px; padding: 12px 14px; border: 0; border-radius: 12px; box-shadow: 0 2px 8px #0004; }
+  #top button { width: 46px; border: 0; border-radius: 12px; background: #fff; font-size: 20px; box-shadow: 0 2px 8px #0004; }
+  #results { width: 100%; margin: 0; padding: 0; list-style: none; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px #0004; }
+  #results:empty { display: none; }
+  #results button { display: block; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid #eee; background: none; text-align: left; font-size: 16px; }
+  #results small { color: #666; }
+  #card { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px); padding: 14px 16px; background: #111827; color: #fff; border-radius: 16px; box-shadow: 0 2px 12px #0006; }
+  #eta { font-size: 28px; font-weight: 700; }
+  #info { color: #cbd5e1; margin-top: 4px; }
+  #clear { position: absolute; top: 14px; right: 14px; padding: 8px 12px; border: 0; border-radius: 10px; background: #dc2626; color: #fff; font-size: 15px; }
+  #toast { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); padding: 10px 16px; background: #000c; color: #fff; border-radius: 10px; }
+  .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 130px); }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="top">
+  <input id="q" type="search" placeholder="Where to?" autocomplete="off" enterkeyhint="search" aria-label="Search destination">
+  <button id="key" aria-label="TomTom API key">⚙</button>
+  <ul id="results"></ul>
+</div>
+<div id="card" hidden>
+  <div id="eta"></div>
+  <div id="info"></div>
+  <button id="clear">End</button>
+</div>
+<div id="toast" hidden></div>
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
