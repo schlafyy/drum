@@ -114,6 +114,7 @@ async function route(fit) {
   if (fit) {
     const b = new maplibregl.LngLatBounds();
     points.forEach(p => b.extend([p.longitude, p.latitude]));
+    map.jumpTo({ center: map.getCenter() }); // a non-zoom move takes the locate button out of "follow me", which would snap back to you
     map.fitBounds(b, { padding: { top: 90, bottom: 160, left: 40, right: 40 } });
   }
 }
