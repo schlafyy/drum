@@ -27,6 +27,8 @@
   #btns button { flex: 1; padding: 12px; border: 0; border-radius: 12px; color: #fff; font-size: 18px; font-weight: 600; }
   #go { background: #16a34a; }
   #clear { background: #dc2626; }
+  #mute, #centre { display: none; background: #374151; }
+  body.driving #mute, body.driving.free #centre { display: block; }
   #next { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 10px; right: 10px; padding: 14px 16px; background: #065f46; color: #fff; border-radius: 16px; box-shadow: 0 2px 12px #0006; }
   #ndist { font-size: 32px; font-weight: 700; }
   #nmsg { font-size: 19px; margin-top: 2px; }
@@ -45,7 +47,7 @@
 <div id="card" hidden>
   <div id="eta"></div>
   <div id="info"></div>
-  <div id="btns"><button id="go">Go</button><button id="clear">End</button></div>
+  <div id="btns"><button id="go">Go</button><button id="centre">Re-centre</button><button id="mute"></button><button id="clear">End</button></div>
 </div>
 <div id="next" hidden><div id="ndist"></div><div id="nmsg"></div></div>
 <div id="toast" hidden></div>

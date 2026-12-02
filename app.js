@@ -18,7 +18,7 @@ const geo = new maplibregl.GeolocateControl({
 });
 map.addControl(geo, 'bottom-right');
 
-let here = null, dest = null, timer = null, lock = null, trip = null, driving = false;
+let here = null, dest = null, timer = null, lock = null, trip = null, driving = false, following = true;
 geo.on('geolocate', p => { here = p.coords; if (driving && trip) drive(p.coords); });
 
 map.on('load', () => {
@@ -106,7 +106,7 @@ async function route(fit) {
     points, cum: cumulative(points), steps: r.guidance?.instructions ?? [],
     total: s.lengthInMeters, time: s.travelTimeInSeconds, delay: s.trafficDelayInSeconds,
     jams: r.sections.filter(x => x.sectionType === 'TRAFFIC').length,
-    i: 0, off: 0, spoken: new Set(),
+    i: 0, off: 0, spoken: trip?.spoken ?? new Set(), // kept across traffic refreshes so nothing is said twice
   };
   showTrip(s.lengthInMeters, s.travelTimeInSeconds);
   card.hidden = false;
@@ -133,16 +133,27 @@ function showTrip(metres, seconds) {
 const unfollow = () => map.jumpTo({ center: map.getCenter() });
 
 // --- Driving ---
+const muteBtn = $('#mute');
+const showMute = () => (muteBtn.textContent = localStorage.muted ? '🔇 Muted' : '🔊 Sound');
+showMute();
+muteBtn.onclick = () => {
+  if (localStorage.muted) delete localStorage.muted; else localStorage.muted = '1';
+  showMute();
+  if (localStorage.muted) speechSynthesis.cancel();
+};
+
 function say(text) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-GB';
+  u.volume = localStorage.muted ? 0 : 1; // still speak silently when muted, so iPhone keeps speech unlocked
   speechSynthesis.cancel(); // the newest instruction wins
   speechSynthesis.speak(u);
 }
 
 $('#go').onclick = () => {
-  driving = true;
+  driving = following = true;
   document.body.classList.add('driving');
+  document.body.classList.remove('free');
   $('#next').hidden = false;
   say('Starting route'); // iPhone only allows speech after a tap, this unlocks it
   unfollow();
@@ -168,9 +179,9 @@ function drive(c) {
   showTrip(left, t.time * left / t.total);
 
   const v = Math.max(c.speed || 0, 8); // m/s, at least ~30 km/h so warnings never come too late
-  const k = t.steps.findIndex(x => x.routeOffsetInMeters > at.along);
-  const step = t.steps[k];
+  const step = t.steps.find(x => x.routeOffsetInMeters > at.along);
   if (step) {
+    const k = step.point ? `${step.point.latitude},${step.point.longitude}` : step.message; // same turn after a refresh = same key
     const dist = step.routeOffsetInMeters - at.along;
     const soon = Math.max(300, v * 25), now = Math.max(40, v * 5);
     $('#ndist').textContent = fmtDistance(dist);
@@ -189,7 +200,7 @@ function drive(c) {
     $('#nmsg').textContent = 'You have arrived';
   }
 
-  map.easeTo({
+  if (following) map.easeTo({
     center: [c.longitude, c.latitude],
     bearing: c.speed > 2 && Number.isFinite(c.heading) ? c.heading : map.getBearing(),
     pitch: 50,
@@ -199,10 +210,22 @@ function drive(c) {
   });
 }
 
+// Dragging the map while driving stops the camera following you until you tap Re-centre.
+map.on('dragstart', () => {
+  if (!driving) return;
+  following = false;
+  document.body.classList.add('free');
+});
+$('#centre').onclick = () => {
+  following = true;
+  document.body.classList.remove('free');
+  if (here) drive(here);
+};
+
 $('#clear').onclick = () => {
   dest = trip = null;
   driving = false;
-  document.body.classList.remove('driving');
+  document.body.classList.remove('driving', 'free');
   $('#next').hidden = true;
   speechSynthesis.cancel();
   clearInterval(timer);
