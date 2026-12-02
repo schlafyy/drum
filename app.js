@@ -105,7 +105,7 @@ async function route(fit) {
   trip = {
     points, cum: cumulative(points), steps: r.guidance?.instructions ?? [],
     total: s.lengthInMeters, time: s.travelTimeInSeconds, delay: s.trafficDelayInSeconds,
-    jams: r.sections.filter(x => x.sectionType === 'TRAFFIC').length,
+    jams: (r.sections ?? []).filter(x => x.sectionType === 'TRAFFIC').length, // TomTom leaves sections out when there's no traffic
     i: 0, off: 0, spoken: trip?.spoken ?? new Set(), // kept across traffic refreshes so nothing is said twice
   };
   showTrip(s.lengthInMeters, s.travelTimeInSeconds);
