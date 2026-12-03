@@ -85,14 +85,7 @@ test('turn arrows and time gauge', () => {
 });
 
 import { readFileSync } from 'node:fs';
-import { townsAlong, sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip } from './route.js';
-
-test('towns along the route, in order, without start and destination', () => {
-  const line = Array.from({ length: 101 }, (_, i) => ({ latitude: 46, longitude: 23 + i * 0.01 })); // ~77 km east
-  const cum = cumulative(line);
-  const towns = [['Far', 46.5, 23.5], ['Second', 46.01, 23.7], ['First', 45.99, 23.3], ['Start', 46, 23.001], ['End', 46, 23.995]];
-  assert.deepEqual(townsAlong(line, cum, towns).map(t => t.name), ['First', 'Second']);
-});
+import { sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip } from './route.js';
 
 test('even samples by distance', () => {
   const line = [0, 1, 2, 3, 10].map(i => ({ latitude: 46, longitude: 23 + i * 0.01 }));

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T08:56:58.166512+00:00",
+  "generatedAt": "2026-12-03T08:59:41.547815+00:00",
   "title": "Design System: Drum",
   "extensions": {
     "colorMeta": {
@@ -425,7 +425,7 @@
     "rules": [
       {
         "name": "The One Backlight Rule",
-        "body": "Amber marks the readout the driver needs first in each panel: the turn distance in the roadbook, the arrival time in the towns list. If two amber numbers compete in one panel, one of them is wrong.",
+        "body": "Amber marks the readout the driver needs first in each panel: the turn distance in the roadbook, the arrival time on the destination line. If two amber numbers compete in one panel, one of them is wrong.",
         "section": "colors"
       },
       {

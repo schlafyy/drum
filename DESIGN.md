@@ -201,7 +201,7 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 - **Shield Green** (`shield-green`): European E-road numbers. Other road numbers (A, DJ) stay neutral.
 
 ### Named Rules
-**The One Backlight Rule.** Amber marks the readout the driver needs first in each panel: the turn distance in the roadbook, the arrival time in the towns list. If two amber numbers compete in one panel, one of them is wrong.
+**The One Backlight Rule.** Amber marks the readout the driver needs first in each panel: the turn distance in the roadbook, the arrival time on the destination line. If two amber numbers compete in one panel, one of them is wrong.
 
 **The Alarm Means Act Rule.** Red appears only when the driver should do something: slow down, expect a closure, end the trip. Real sign colours are the one exception, because they copy signs the driver already knows.
 
@@ -217,8 +217,8 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 - **Gauge** (700, 34px, tabular): the three route-preview gauges (time left, arrival, km to go).
 - **Trip** (700, 28px, tabular): average speed.
 - **Wheel** (700, 26px, tabular): odometer digits.
-- **Sign** (700, 22px, tabular): towns-list km, the "then" distance, summary values, sheet titles.
-- **Town** (600, 20px): town names in the towns list.
+- **Sign** (700, 22px, tabular): destination km, the "then" distance, summary values, sheet titles.
+- **Town** (600, 20px): the destination name while driving.
 - **Instruction** (500, 19px, 1.2): the turn message, the search field, keys.
 - **Row** (500, 18px): list rows and summary labels.
 - **Body** (500, 17px): default text and the "then" message.
@@ -233,9 +233,9 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 Phone-only, portrait, built around a mounted iPhone (tested at 390×844 and 375×667).
 
 - **Planning:** search and menu float at the top. The binnacle at the bottom holds the gauges, the facts line, pass warnings, the altitude profile, route chips and the keys.
-- **Driving:** the roadbook is docked to the top edge with this turn and the next. The binnacle is docked to the bottom with, in order: the dial and trip computer (odometer, average, lamps and the current altitude as a number); the towns ahead and the destination; the keys.
+- **Driving:** the roadbook is docked to the top edge with this turn and the next. The binnacle is docked to the bottom with, in order: the dial and trip computer (odometer, average, lamps and the current altitude as a number); the destination line; the keys.
 - The camera puts you just over halfway down the gap between the two panels, so you can see the road ahead. Map controls sit just above the binnacle (`--card-h`).
-- Short screens (720px tall or less) drop the roadbook's "then" row and the second town.
+- Short screens (720px tall or less) drop the roadbook's "then" row.
 - Inside panels the spacing runs 4 / 8 / 12 / 16px.
 
 ## Elevation & Depth
@@ -280,8 +280,8 @@ Dark until lit. The traffic lamp lights amber (red if severe) within 10 km of an
 ### Altitude profile
 On the route preview: a filled Label Grey silhouette of the route's height with the highest point beside it, hidden on routes with less than 100 m of climb. While driving the silhouette is gone, to give the map room; the current altitude (read from the same profile) sits after the lamps as a mountain icon and a plain number, "427 m".
 
-### Towns ahead
-Like a Romanian distance sign: the next two towns on the route with their km, then the destination with its arrival time in amber and its km.
+### Destination line
+Like the last line of a Romanian distance sign: the destination with its arrival time in amber and its km. The towns ahead used to sit above it; they were dropped to give the map room.
 
 ### Route chips
 Well fill, 1.5px Bezel edge, time over km; selected has an amber edge and amber time.

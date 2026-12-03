@@ -108,27 +108,6 @@ export function gaugeTime(seconds) {
   return m < 60 ? [`${m}`, 'min left'] : [`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, 'h left'];
 }
 
-// Towns the route passes (within `near` metres), as { name, at } with `at` = metres along the route.
-// `towns` is [[name, lat, lon], ...]. Skips the start and the destination's own town.
-export function townsAlong(points, cum, towns, near = 2500) {
-  if (points.length < 2) return [];
-  const lats = points.map(p => p.latitude), lons = points.map(p => p.longitude), pad = 0.05;
-  const [s, n, w, e] = [Math.min(...lats) - pad, Math.max(...lats) + pad, Math.min(...lons) - pad, Math.max(...lons) + pad];
-  const total = cum[cum.length - 1], step = Math.max(1, Math.floor(points.length / 3000)); // shortcut: every k-th point on very long routes
-  const found = [];
-  for (const [name, lat, lon] of towns) {
-    if (lat < s || lat > n || lon < w || lon > e) continue;
-    const t = { latitude: lat, longitude: lon };
-    let best = Infinity, at = 0;
-    for (let i = 0; i < points.length; i += step) {
-      const d = distance(t, points[i]);
-      if (d < best) { best = d; at = cum[i]; }
-    }
-    if (best < near && at > 1500 && at < total - 3000) found.push({ name, at });
-  }
-  return found.sort((a, b) => a.at - b.at);
-}
-
 // `n` points spread evenly by distance along the route (for the altitude profile).
 export function sampleAlong(points, cum, n) {
   const total = cum[cum.length - 1], out = [];

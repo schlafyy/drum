@@ -1,7 +1,7 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
-  townsAlong, sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
+  sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -281,7 +281,7 @@ function pick(n, fit) {
     limits: sections.filter(x => x.sectionType === 'SPEED_LIMIT'),
     legEnds: r.legs.slice(0, -1).map(l => (legEnd += l.summary.lengthInMeters)), // where each stop is
     passes: closedPasses(points, new Date()),
-    towns: townsAlong(points, cumulative(points), TOWNS), alt: null,
+    alt: null,
     ahead: sections.filter(x => x.sectionType === 'TRAFFIC' && notable(x)).sort((a, b) => a.startPointIndex - b.startPointIndex),
     at: Date.now(), i: 0, off: 0,
     spoken: trip?.spoken ?? new Set(), // kept across refreshes so nothing is said twice
@@ -373,21 +373,12 @@ function showTrip(metres, seconds) {
   return arrive;
 }
 
-// Like a distance sign: the next towns on the route, then the destination with its arrival time.
-function showTowns(along, left, arrive) {
-  const row = (cls, name, ...right) => {
-    const li = document.createElement('li'), n = document.createElement('span');
-    li.className = cls;
-    n.textContent = name;
-    li.append(n, ...right);
-    return li;
-  };
+// Like the last line of a distance sign: the destination, its arrival time and km.
+function showDest(left, arrive) {
   const el = (tag, text, cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
-  const km = m => [el('b', Math.max(1, Math.round(m / 1000)), 'num'), el('small', 'km')];
-  $('#towns').replaceChildren(
-    ...trip.towns.filter(t => t.at > along + 300).slice(0, 2).map(t => row('town', t.name, ...km(t.at - along))),
-    row('dest', dest.name, el('b', arrive, 'num eta'), ...km(left)),
-  );
+  const li = el('li', '', 'dest');
+  li.append(el('span', dest.name), el('b', arrive, 'num eta'), el('b', Math.max(1, Math.round(left / 1000)), 'num'), el('small', 'km'));
+  $('#towns').replaceChildren(li);
 }
 
 // Altitude along the route (Open-Meteo, free, no key). Skipped quietly without signal.
@@ -530,7 +521,7 @@ function drive(c) {
   }
 
   const left = Math.max(0, t.total - at.along);
-  showTowns(at.along, left, showTrip(left, t.time * left / t.total));
+  showDest(left, showTrip(left, t.time * left / t.total));
   $('#elev').hidden = !t.alt;
   if (t.alt) { // the profile's samples are evenly spaced along the route
     const f = Math.min(1, at.along / t.total) * (t.alt.length - 1), k = Math.floor(f);
