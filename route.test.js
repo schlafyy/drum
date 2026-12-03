@@ -181,3 +181,9 @@ test('a point along the route, for the simulator', () => {
   assert.equal(Math.round(p.heading), 90);
   assert.equal(pointAt(road, cum, 1e9).longitude, 23.62); // past the end: stays at the end
 });
+
+import { appVersion } from './stamp.mjs';
+test('the service worker is stamped with the current app files (run node stamp.mjs)', () => {
+  const sw = readFileSync(new URL('./sw.js', import.meta.url), 'utf8');
+  assert.equal(sw.match(/const VERSION = '([^']*)'/)[1], appVersion(sw));
+});

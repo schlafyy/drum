@@ -1057,7 +1057,12 @@ document.addEventListener('visibilitychange', () => {
   else if (!dest && Date.now() - hiddenAt > 60000) location.reload();
 });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  const hadOne = !!navigator.serviceWorker.controller; // the very first install isn't an update
+  navigator.serviceWorker.register('sw.js');
+  // A new version finished downloading and took over: reload into it, unless a route is open (then next time).
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadOne && !dest) location.reload(); });
+}
 
 // On opening: a drive Safari interrupted (in the last 6 hours), else a backup reminder every week once you have trips.
 let active = null;
