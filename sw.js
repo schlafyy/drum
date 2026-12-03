@@ -13,7 +13,7 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET' || url.hostname === 'api.tomtom.com') return;
+  if (req.method !== 'GET' || url.hostname === 'api.tomtom.com' || url.hostname === 'monitorulpreturilor.info') return; // live data, never cached
 
   if (url.pathname.endsWith('.pbf')) {
     // shortcut: tile cache grows without limit, add pruning or a "download Romania" pack in stage 2

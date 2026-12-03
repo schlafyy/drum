@@ -184,3 +184,22 @@ export function incidentFacts(s, lengthM, aheadM) {
     s.effectiveSpeedInKmh > 0 && `Traffic moving at ${Math.round(s.effectiveSpeedInKmh)} km/h`,
   ].filter(Boolean);
 }
+
+// Fuel stops: points every `step` m for the next `upto` m of the route, the centres of the price monitor's 5 km searches.
+export function searchCentres(points, cum, from, upto = 50000, step = 9000) {
+  const out = [];
+  for (let k = from, next = cum[from]; k < points.length && cum[k] - cum[from] <= upto; k++)
+    if (cum[k] >= next) { out.push(points[k]); next = cum[k] + step; }
+  return out;
+}
+
+// Stations that sell both petrol and LPG, on the road ahead (within `near` m of the route), nearest first.
+// Only about 1 in 5 stations sells LPG, so allow a short detour.
+// `stations`: [{ lat, lon, petrol, lpg, ... }]
+export function fuelAhead(stations, points, cum, from, near = 2000) {
+  return stations.filter(s => s.petrol && s.lpg)
+    .map(s => ({ ...s, ...locate(points, cum, { latitude: s.lat, longitude: s.lon }, from) }))
+    .filter(s => s.offBy < near && s.along > cum[from])
+    .map(s => ({ ...s, ahead: s.along - cum[from] }))
+    .sort((a, b) => a.ahead - b.ahead);
+}

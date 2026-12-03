@@ -132,3 +132,18 @@ test('incident info lines', () => {
     ['In 14.0 km', 'Major slowdown', '1.2 km long', 'Adds 7 min', 'Traffic moving at 12 km/h']);
   assert.deepEqual(incidentFacts({ magnitudeOfDelay: 4 }, 0, 0), ['You are in it now']);
 });
+
+import { searchCentres, fuelAhead } from './route.js';
+test('fuel stations ahead that sell both fuels', () => {
+  const pts = Array.from({ length: 101 }, (_, i) => ({ latitude: 46, longitude: 23 + i * 0.01 })); // ~770 m apart, ~77 km
+  const cum = cumulative(pts);
+  const c = searchCentres(pts, cum, 10);
+  assert.equal(c[0], pts[10]);
+  assert.ok(c.length >= 5 && c.length <= 7, String(c.length));
+  const st = (id, lon, dLat, petrol, lpg) => ({ id, lat: 46 + dLat, lon, petrol, lpg });
+  const got = fuelAhead([
+    st('far', 23.5, 0, 7.9, 3.7), st('near', 23.2, 0.002, 7.8, 3.6), st('behind', 23.05, 0, 7.8, 3.6),
+    st('no-lpg', 23.3, 0, 7.8, null), st('off-road', 23.3, 0.02, 7.8, 3.6),
+  ], pts, cum, 10).map(s => s.id);
+  assert.deepEqual(got, ['near', 'far']);
+});

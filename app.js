@@ -1,7 +1,7 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
-  townsAlong, sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts,
+  townsAlong, sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -716,31 +716,49 @@ $('#save').onclick = () => {
   $('#save').classList.add('on');
 };
 
-$('#fuel').onclick = async () => {
-  toast('Looking for fuel…');
-  const from = trip.points[trip.i];
-  let found;
-  try {
-    // TomTom returns at most 20 stations per search, so search the next 50 km and the whole route, then merge
-    const along = async pts => {
-      const every = Math.ceil(pts.length / 500); // shortcut: at most ~500 route points, plenty to find stations
-      return (await api(`search/2/searchAlongRoute/petrol%20station.json?maxDetourTime=600&limit=20&categorySet=7311&detourOffset=true&sortBy=detourOffset&language=${LANG}`,
-        { route: { points: pts.filter((_, k) => k % every === 0 || k === pts.length - 1).map(p => ({ lat: p.latitude, lon: p.longitude })) } })).results;
-    };
-    const rest = trip.points.slice(trip.i), at = trip.cum[trip.i];
-    const cut = trip.cum.slice(trip.i).findIndex(m => m - at > 50000);
-    const lists = await Promise.all(cut < 0 ? [along(rest)] : [along(rest.slice(0, Math.max(2, cut))), along(rest)]);
-    found = [...new Map(lists.flat().map(r => [r.id, r])).values()].sort((a, b) => (a.detourOffset ?? 0) - (b.detourOffset ?? 0));
-  } catch {
-    try { // nearest stations instead
-      found = (await api(`search/2/categorySearch/petrol%20station.json?categorySet=7311&limit=10&language=${LANG}&lat=${from.latitude}&lon=${from.longitude}`)).results;
-    } catch (e) { return toast(e.message); }
+// Fuel: stations with both petrol and LPG in the next 50 km, with today's prices from the
+// Competition Council's price monitor (monitorulpreturilor.info). It has no public API docs:
+// shortcut: undocumented backend of its own map, if it changes this breaks; it searches 5 km around a point at most.
+const PETROL = 11, LPG = 31; // its catalogue ids: Benzină standard, GPL
+async function gasAround(p, product) {
+  const res = await fetch(`https://monitorulpreturilor.info/pmonsvc/Gas/GetGasItemsByLatLon?lat=${p.latitude}&lon=${p.longitude}&buffer=5000&CSVGasCatalogProductIds=${product}&OrderBy=dist`);
+  if (!res.ok) throw new Error(`Fuel prices: error ${res.status}`);
+  const xml = new DOMParser().parseFromString(await res.text(), 'text/xml');
+  const kid = (el, ...path) => path.reduce((e, n) => e && [...e.children].find(c => c.localName === n), el)?.textContent?.trim();
+  const price = {};
+  for (const g of xml.getElementsByTagName('GasProduct')) {
+    const id = kid(g, 'Stationid'), v = +kid(g, 'Price');
+    if (v > 0) price[id] = Math.min(price[id] ?? Infinity, v);
   }
-  sheet('Fuel on your route', found.length ? found.map(r => listItem(
-    place(r).name,
-    [r.detourOffset != null && `In ${fmtDistance(r.detourOffset)}`, r.detourTime > 0 && `+${Math.round(r.detourTime / 60)} min detour`, r.dist != null && fmtDistance(r.dist), r.address?.freeformAddress].filter(Boolean).join(', '),
-    () => addStop(place(r)),
-  )) : [listItem('No stations found nearby', '')]);
+  return [...xml.getElementsByTagName('GasStation')].map(s => ({
+    id: kid(s, 'Id'),
+    brand: (kid(s, 'Network', 'Name') || kid(s, 'Name')).replace(/ (România|Romania|Petrol Stations)\b.*$/i, ''),
+    addr: kid(s, 'Addr', 'Addrstring'),
+    lat: +kid(s, 'Addr', 'Location', 'Lat'), lon: +kid(s, 'Addr', 'Location', 'Lon'),
+    price: price[kid(s, 'Id')],
+  }));
+}
+
+$('#fuel').onclick = async () => {
+  toast('Looking for petrol and LPG…');
+  const centres = searchCentres(trip.points, trip.cum, trip.i);
+  let lists;
+  try {
+    lists = await Promise.all(centres.flatMap(c => [gasAround(c, PETROL), gasAround(c, LPG)]));
+  } catch (e) { return toast(`${e.message.startsWith('Fuel') ? e.message : 'Fuel prices: no answer'}, try again`); }
+  const all = new Map();
+  lists.forEach((list, k) => list.forEach(s => {
+    const had = all.get(s.id) ?? { ...s, petrol: null, lpg: null };
+    had[k % 2 ? 'lpg' : 'petrol'] = s.price ?? had[k % 2 ? 'lpg' : 'petrol'];
+    all.set(s.id, had);
+  }));
+  const found = fuelAhead([...all.values()], trip.points, trip.cum, trip.i);
+  const lei = v => `${v.toFixed(2)} lei`;
+  sheet('Petrol and LPG ahead', found.length ? found.map(s => listItem(
+    s.brand,
+    [`In ${fmtDistance(s.ahead)}`, s.offBy > 300 && `${fmtDistance(s.offBy)} off the route`, `petrol ${lei(s.petrol)}`, `LPG ${lei(s.lpg)}`, s.addr].filter(Boolean).join(', '),
+    () => addStop({ name: `${s.brand}, ${s.addr || 'fuel'}`, lat: s.lat, lon: s.lon }),
+  )) : [listItem('No station with both petrol and LPG', 'None within 2 km of your route in the next 50 km')]);
 };
 
 $('#offline').onclick = async () => {
