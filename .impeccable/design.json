@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T00:57:24.781932+00:00",
+  "generatedAt": "2026-12-03T01:16:46.539061+00:00",
   "title": "Design System: Drum",
   "extensions": {
     "colorMeta": {
@@ -64,6 +64,21 @@
           "#FFF3DE"
         ]
       },
+      "amber-edge": {
+        "role": "primary",
+        "displayName": "Amber Edge",
+        "canonical": "#C98A12",
+        "tonalRamp": [
+          "#3C2905",
+          "#644509",
+          "#8D610D",
+          "#B57C10",
+          "#D19C36",
+          "#DFB971",
+          "#ECD6AC",
+          "#F7EDDB"
+        ]
+      },
       "dial-white": {
         "role": "neutral",
         "displayName": "Dial White",
@@ -109,8 +124,83 @@
           "#FFE4E4"
         ]
       },
+      "key-face": {
+        "role": "neutral",
+        "displayName": "Key Face",
+        "canonical": "#2A384C",
+        "tonalRamp": [
+          "#0D1117",
+          "#151C26",
+          "#1D2735",
+          "#263244",
+          "#4A5667",
+          "#7F8894",
+          "#B4B9C0",
+          "#DFE1E4"
+        ]
+      },
+      "key-edge": {
+        "role": "neutral",
+        "displayName": "Key Edge",
+        "canonical": "#384A63",
+        "tonalRamp": [
+          "#11161E",
+          "#1C2532",
+          "#273445",
+          "#324359",
+          "#56657A",
+          "#8892A1",
+          "#B9C0C8",
+          "#E1E4E8"
+        ]
+      },
+      "gauge-black": {
+        "role": "neutral",
+        "displayName": "Gauge Black",
+        "canonical": "#0B1018",
+        "tonalRamp": [
+          "#030507",
+          "#06080C",
+          "#080B11",
+          "#0A0E16",
+          "#30343B",
+          "#6D7074",
+          "#AAABAE",
+          "#DADBDC"
+        ]
+      },
+      "lamp-off": {
+        "role": "neutral",
+        "displayName": "Lamp Off",
+        "canonical": "#34435A",
+        "tonalRamp": [
+          "#10141B",
+          "#1A222D",
+          "#242F3F",
+          "#2F3C51",
+          "#525F73",
+          "#858E9C",
+          "#B8BDC5",
+          "#E1E3E6"
+        ]
+      },
+      "wheel-silver": {
+        "role": "neutral",
+        "displayName": "Wheel Silver",
+        "canonical": "#9AA3AD",
+        "tonalRamp": [
+          "#2E3134",
+          "#4D5256",
+          "#6C7279",
+          "#8B939C",
+          "#A9B1B9",
+          "#C2C8CE",
+          "#DCDFE2",
+          "#F0F1F3"
+        ]
+      },
       "sign-red": {
-        "role": "alarm",
+        "role": "sign",
         "displayName": "Sign Red",
         "canonical": "#D0021B",
         "tonalRamp": [
@@ -123,24 +213,97 @@
           "#EFA6AF",
           "#F8D9DD"
         ]
+      },
+      "shield-red": {
+        "role": "sign",
+        "displayName": "Shield Red",
+        "canonical": "#C8102E",
+        "tonalRamp": [
+          "#3C050E",
+          "#640817",
+          "#8C0B20",
+          "#B40E29",
+          "#D0344D",
+          "#DE7082",
+          "#ECABB6",
+          "#F7DBE0"
+        ]
+      },
+      "shield-green": {
+        "role": "sign",
+        "displayName": "Shield Green",
+        "canonical": "#00843D",
+        "tonalRamp": [
+          "#002812",
+          "#00421E",
+          "#005C2B",
+          "#007737",
+          "#26965A",
+          "#66B58B",
+          "#A6D4BB",
+          "#D9EDE2"
+        ]
+      },
+      "sign-ink": {
+        "role": "sign",
+        "displayName": "Sign Ink",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#050505",
+          "#080808",
+          "#0C0C0C",
+          "#0F0F0F",
+          "#353535",
+          "#707070",
+          "#ACACAC",
+          "#DBDBDB"
+        ]
       }
     },
     "typographyMeta": {
-      "readout-xl": {
-        "displayName": "Readout XL",
+      "turn": {
+        "displayName": "Turn",
         "purpose": "Distance to the next turn."
       },
-      "readout": {
-        "displayName": "Readout",
-        "purpose": "Route card gauges."
+      "speed": {
+        "displayName": "Speed",
+        "purpose": "Speed in the dial."
+      },
+      "gauge": {
+        "displayName": "Gauge",
+        "purpose": "Route-preview gauges."
+      },
+      "trip": {
+        "displayName": "Trip",
+        "purpose": "Average speed."
+      },
+      "wheel": {
+        "displayName": "Wheel",
+        "purpose": "Odometer digits."
+      },
+      "sign": {
+        "displayName": "Sign",
+        "purpose": "Towns km, then-distance, summary values."
+      },
+      "town": {
+        "displayName": "Town",
+        "purpose": "Town names."
       },
       "instruction": {
         "displayName": "Instruction",
-        "purpose": "Turn message."
+        "purpose": "Turn message, search, keys."
+      },
+      "row": {
+        "displayName": "Row",
+        "purpose": "List rows."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Places, rows, buttons, search."
+        "purpose": "Default text."
+      },
+      "chip": {
+        "displayName": "Chip",
+        "purpose": "Route chips, facts line."
       },
       "label": {
         "displayName": "Label",
@@ -151,7 +314,12 @@
       {
         "name": "panel-float",
         "value": "0 6px 24px #0a0f1a73",
-        "purpose": "Every panel floating on the map."
+        "purpose": "Roadbook, search, sheet, toast."
+      },
+      {
+        "name": "binnacle",
+        "value": "0 -6px 24px #0a0f1a59",
+        "purpose": "The docked bottom panel."
       },
       {
         "name": "marker-lift",
@@ -161,46 +329,47 @@
     ],
     "motion": [
       {
-        "name": "arrow-turn",
-        "value": "transform .3s",
-        "purpose": "Turn arrow rotating to the next manoeuvre; off under reduced motion."
+        "name": "odometer-roll",
+        "value": "transform .5s cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Odometer wheels rolling forward; off under reduced motion."
+      },
+      {
+        "name": "dial-fill",
+        "value": "stroke-dasharray .6s",
+        "purpose": "Speed arc filling; off under reduced motion."
       }
     ],
     "breakpoints": [
       {
-        "name": "iphone-se",
-        "value": "375px"
-      },
-      {
-        "name": "iphone",
-        "value": "390px"
+        "name": "short",
+        "value": "max-height: 720px"
       }
     ]
   },
   "components": [
     {
-      "name": "Go button",
+      "name": "Go key",
       "kind": "button",
       "refersTo": "button-primary",
       "description": "The one primary action: start driving.",
-      "html": "<button class=\"ds-btn-go\">Go</button>",
-      "css": ".ds-btn-go{min-height:50px;padding:0 28px;border:1px solid #FFB020;border-radius:14px;background:#FFB020;color:#1A2433;font:700 19px 'Barlow Semi Condensed',system-ui,sans-serif;cursor:pointer}.ds-btn-go:hover{background:#FFC04D}.ds-btn-go:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
+      "html": "<button class=\"ds-go\">Go</button>",
+      "css": ".ds-go{min-height:50px;padding:0 28px;border:1px solid #C98A12;border-bottom-width:3px;border-radius:14px;background:#FFB020;color:#1A2433;font:700 19px 'Barlow Semi Condensed',system-ui,sans-serif;cursor:pointer}.ds-go:active{border-bottom-width:1px;transform:translateY(2px)}.ds-go:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
     },
     {
-      "name": "Quiet tool button",
+      "name": "Tool key",
       "kind": "button",
-      "refersTo": "button-quiet",
-      "description": "Square tool with a line icon (save, fuel, offline, voice).",
-      "html": "<button class=\"ds-btn-tool\" aria-label=\"Find fuel\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M5 10h9M14 9h1.5A1.5 1.5 0 0 1 17 10.5v5a1.5 1.5 0 0 0 3 0V8.5L17.5 6\"/></svg></button>",
-      "css": ".ds-btn-tool{width:50px;height:50px;display:grid;place-content:center;border:1px solid #2C3A4F;border-radius:14px;background:#223044;color:#EEF2F6;cursor:pointer}.ds-btn-tool:hover{border-color:#8A9BB3}.ds-btn-tool:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
+      "refersTo": "button-key",
+      "description": "Square key with a line icon (save, fuel, offline, voice).",
+      "html": "<button class=\"ds-key\" aria-label=\"Find fuel\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M5 10h9M14 9h1.5A1.5 1.5 0 0 1 17 10.5v5a1.5 1.5 0 0 0 3 0V8.5L17.5 6\"/></svg></button>",
+      "css": ".ds-key{width:50px;height:50px;display:grid;place-content:center;border:1px solid #384A63;border-bottom-width:3px;border-radius:14px;background:linear-gradient(#2A384C,#1E2938);color:#EEF2F6;cursor:pointer}.ds-key:active{border-bottom-width:1px;transform:translateY(2px)}.ds-key:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
     },
     {
-      "name": "End button",
+      "name": "End key",
       "kind": "button",
       "refersTo": "button-end",
-      "description": "Ends the route.",
-      "html": "<button class=\"ds-btn-end\">End</button>",
-      "css": ".ds-btn-end{min-height:50px;padding:0 24px;border:1px solid #FF4D4D;border-radius:14px;background:transparent;color:#FF4D4D;font:700 19px 'Barlow Semi Condensed',system-ui,sans-serif;cursor:pointer}.ds-btn-end:hover{background:#FF4D4D1a}.ds-btn-end:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
+      "description": "Ends the route and opens the trip summary.",
+      "html": "<button class=\"ds-end\">End</button>",
+      "css": ".ds-end{min-height:50px;padding:0 24px;border:1px solid #FF4D4D;border-bottom-width:3px;border-radius:14px;background:transparent;color:#FF4D4D;font:700 19px 'Barlow Semi Condensed',system-ui,sans-serif;cursor:pointer}.ds-end:active{border-bottom-width:1px;transform:translateY(2px)}.ds-end:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
     },
     {
       "name": "Search field",
@@ -219,62 +388,70 @@
       "css": ".ds-chip{display:inline-grid;margin-right:8px;padding:6px 14px;border:1.5px solid #2C3A4F;border-radius:12px;background:#223044;color:#EEF2F6;font:500 16px 'Barlow Semi Condensed',system-ui,sans-serif;cursor:pointer}.ds-chip small{color:#8A9BB3;font-size:15px}.ds-chip.on{border-color:#FFB020;color:#FFB020}.ds-chip:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
     },
     {
-      "name": "Turn banner",
+      "name": "Roadbook",
       "kind": "custom",
-      "refersTo": "panel",
-      "description": "Next manoeuvre: rotated arrow, amber distance, instruction.",
-      "html": "<div class=\"ds-turn\"><svg viewBox=\"0 0 48 48\" width=\"56\" height=\"56\" style=\"transform:rotate(90deg)\"><path d=\"M24 4 L40 22 H30 V44 H18 V22 H8 Z\" fill=\"#EEF2F6\"/></svg><div><div class=\"ds-turn-d\">450 m</div><div>Turn right onto Calea Turzii</div></div></div>",
-      "css": ".ds-turn{display:flex;align-items:center;gap:14px;padding:12px 16px 14px;border:1px solid #2C3A4F;border-radius:18px;background:#1A2433;color:#EEF2F6;box-shadow:0 6px 24px #0a0f1a73;font:500 20px 'Barlow Semi Condensed',system-ui,sans-serif}.ds-turn-d{font-size:46px;font-weight:700;line-height:1;color:#FFB020;font-variant-numeric:tabular-nums}"
+      "refersTo": "roadbook",
+      "description": "This turn: distance, odometer reading at the turn, tulip, instruction with road shields.",
+      "html": "<div class=\"ds-rb\"><div><b>13.8<small> km</small></b><span>at km 38.7</span></div><div class=\"ds-tu\"><svg viewBox=\"0 0 60 60\" width=\"54\" height=\"54\"><path d=\"M30 30V6\" fill=\"none\" stroke=\"#8A9BB3\" stroke-width=\"3\" opacity=\".7\"/><path d=\"M30 56V30 L48.4,30\" fill=\"none\" stroke=\"#EEF2F6\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M58,30 L47,24 L47,36Z\" fill=\"#EEF2F6\"/><circle cx=\"30\" cy=\"56\" r=\"4\" fill=\"#EEF2F6\"/></svg></div><div>Turn right onto Calea Turzii<br><i class=\"dn\">DN1</i><i class=\"e\">E81</i></div></div>",
+      "css": ".ds-rb{display:grid;grid-template-columns:124px 72px 1fr;background:#1A2433;color:#EEF2F6;border-radius:0 0 26px 26px;font:500 19px 'Barlow Semi Condensed',system-ui,sans-serif}.ds-rb>div{padding:12px 10px}.ds-rb>div+div{border-left:1px solid #2C3A4F}.ds-rb b{display:block;font-size:40px;line-height:1;color:#FFB020;font-variant-numeric:tabular-nums;white-space:nowrap}.ds-rb b small{font-size:22px}.ds-rb span{display:block;margin-top:6px;font-size:15px;color:#8A9BB3}.ds-tu{display:grid;place-content:center}.ds-rb i{display:inline-block;margin:6px 4px 0 0;padding:0 6px;border:1.5px solid #fff;border-radius:4px;font:700 15px 'Barlow Semi Condensed',system-ui,sans-serif;font-style:normal;color:#fff}.ds-rb i.dn{background:#C8102E}.ds-rb i.e{background:#00843D}"
     },
     {
-      "name": "Speed ring",
+      "name": "Speed dial",
       "kind": "custom",
-      "refersTo": "panel",
-      "description": "Your speed with the real limit sign attached.",
-      "html": "<div class=\"ds-speed\"><div class=\"ds-limit\">50</div><b>47</b><small>km/h</small></div>",
-      "css": ".ds-speed{position:relative;width:76px;height:76px;border:3px solid #2C3A4F;border-radius:50%;background:#1A2433;color:#EEF2F6;display:grid;place-content:center;text-align:center;font:500 12px 'Barlow Semi Condensed',system-ui,sans-serif}.ds-speed b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}.ds-speed small{color:#8A9BB3}.ds-limit{position:absolute;top:-8px;right:-12px;width:36px;height:36px;box-sizing:border-box;border:4px solid #D0021B;border-radius:50%;background:#fff;color:#111;display:grid;place-content:center;font-weight:700;font-size:16px}"
+      "refersTo": "binnacle",
+      "description": "Arc 0-140 km/h, red tick at the limit, the real limit sign.",
+      "html": "<div class=\"ds-dial\"><svg viewBox=\"0 0 140 84\" width=\"140\" height=\"84\"><path d=\"M10 76A60 60 0 0 1 130 76\" pathLength=\"140\" fill=\"none\" stroke=\"#2C3A4F\" stroke-width=\"9\" stroke-linecap=\"round\"/><path d=\"M10 76A60 60 0 0 1 130 76\" pathLength=\"140\" stroke-dasharray=\"47 999\" fill=\"none\" stroke=\"#FFB020\" stroke-width=\"9\" stroke-linecap=\"round\"/></svg><b>47</b><small>km/h</small><div class=\"ds-lim\">50</div></div>",
+      "css": ".ds-dial{position:relative;width:140px;height:96px;background:#1A2433;color:#EEF2F6;font:500 15px 'Barlow Semi Condensed',system-ui,sans-serif}.ds-dial b{position:absolute;left:0;right:0;bottom:20px;text-align:center;font-size:38px;line-height:1}.ds-dial small{position:absolute;left:0;right:0;bottom:0;text-align:center;color:#8A9BB3}.ds-lim{position:absolute;top:-6px;right:-6px;width:36px;height:36px;box-sizing:border-box;border:4px solid #D0021B;border-radius:50%;background:#fff;color:#111;display:grid;place-content:center;font-weight:700;font-size:16px}"
+    },
+    {
+      "name": "Odometer and lamps",
+      "kind": "custom",
+      "refersTo": "odometer-wheel",
+      "description": "Km driven on rolling wheels (silver tenths); tell-tale lamps dark until lit.",
+      "html": "<div class=\"ds-odo\"><span>0</span><span>0</span><span>2</span><span>4</span><span class=\"t\">8</span></div> <span class=\"ds-lamp on\">4.7 km</span> <span class=\"ds-lamp\">break</span>",
+      "css": ".ds-odo{display:inline-flex;gap:2px;padding:3px;background:#0B1018;border:1px solid #2C3A4F;border-radius:6px}.ds-odo span{width:22px;height:34px;display:grid;place-content:center;border-radius:2px;font:700 26px 'Barlow Semi Condensed',system-ui,sans-serif;color:#EEF2F6;background:linear-gradient(#05080d,#1d2532 45%,#1d2532 55%,#05080d)}.ds-odo .t{color:#111;background:linear-gradient(#9AA3AD,#EEF2F6 45%,#EEF2F6 55%,#9AA3AD)}.ds-lamp{display:inline-block;padding:4px 8px;border-radius:9px;background:#0B1018;color:#34435A;font:500 15px 'Barlow Semi Condensed',system-ui,sans-serif}.ds-lamp.on{color:#FFB020;box-shadow:inset 0 0 0 1px #FFB02055}"
     }
   ],
   "narrative": {
     "northStar": "The Night Cluster",
-    "overview": "Drum is a car's instrument cluster laid over the map. Every surface Drum draws is a dark, backlit panel, and the numbers that matter (distance to the next turn, time left, the speed you're doing) glow amber like dashboard readouts. The map is the windscreen: it stays bright and gets the space, and the panels sit on its edges the way a cluster sits under the glass.\n\nThe phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that animates for its own sake. Panels stay dark day and night; only the map switches (OpenFreeMap \"liberty\" by day, \"fiord\" when the iPhone is in dark mode). The user found the near-black \"dark\" map too dark, so dark stays a blue-grey, never black.\n\nControls feel solid and tactile, like physical car buttons: big, chunky, easy to hit with a thumb while driving.",
+    "overview": "Drum is a car's instrument cluster laid over the map. A binnacle is docked to the bottom edge of the screen, a rally roadbook to the top, and between them the map is the windscreen. Everything Drum draws is a dark, backlit instrument: a needle-style speed dial, a rolling odometer with a silver tenths wheel, tell-tale lamps that light up only when something needs you, and keys that press down like physical buttons.\n\nThe phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that moves unless a value changed. Panels stay dark day and night; only the map switches (OpenFreeMap \"liberty\" by day, \"fiord\" when the iPhone is in dark mode). The user found the near-black \"dark\" map too dark, so dark stays a blue-grey, never black.\n\nThe design was chosen by mixing three explored directions: the Odometer's colours and dashboard, the Roadbook's top card (this turn and the next, with tulip diagrams and \"at km\" odometer readings), and the Signpost's list of towns ahead.",
     "keyCharacteristics": [
-      "Dark backlit panels over a bright map, the same day and night.",
-      "Amber means \"read this number\"; red means \"act now\"; nothing else is coloured.",
-      "Condensed, tabular numerals that don't jitter as they change.",
-      "Thumb-sized controls (50px), drawn line icons in one 2px stroke.",
+      "A binnacle docked to the bottom edge, a roadbook docked to the top, the map between them.",
+      "Amber means \"read this first\"; red means \"act now\"; road shields keep their real colours.",
+      "Instruments behave like instruments: the dial arc fills, the odometer wheels roll forward, lamps are dark until lit.",
+      "Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.",
       "The voice gives directions; everything else is shown, not spoken."
     ],
     "rules": [
       {
         "name": "The One Backlight Rule",
-        "body": "Amber marks the single most important number in each panel. If two things in one panel are amber, one of them is wrong.",
+        "body": "Amber marks the readout the driver needs first in each panel: the turn distance in the roadbook, the arrival time in the towns list. If two amber numbers compete in one panel, one of them is wrong.",
         "section": "colors"
       },
       {
         "name": "The Alarm Means Act Rule",
-        "body": "Red appears only when the driver should do something: slow down, expect a closure, end the trip. It is never decoration.",
+        "body": "Red appears only when the driver should do something: slow down, expect a closure, end the trip. Real sign colours are the one exception, because they copy signs the driver already knows.",
         "section": "colors"
       },
       {
         "name": "The Numbers Lead Rule",
-        "body": "In a gauge, the number is set large and the unit sits small underneath (\"3:24\" over \"h left\"), never the other way round and never as an uppercase eyebrow.",
+        "body": "In a gauge, the number is set large and the unit sits small beside or under it (\"13.8 km\", \"3:24\" over \"h left\"), never the other way round and never as an uppercase eyebrow.",
         "section": "typography"
       }
     ],
     "dos": [
-      "Do keep every panel on Cluster (#1A2433) with Bezel edges, day and night.",
-      "Do give each panel exactly one amber number, the one the driver needs first.",
+      "Do dock the two driving panels to the screen edges and keep the map between them.",
+      "Do give each panel one amber readout, the one the driver needs first.",
       "Do make every tappable control at least 50px tall, with its action as its label or aria-label (\"Find fuel\", \"Save this place\").",
       "Do use tabular numerals for anything that changes while driving.",
-      "Do draw any new icon in the sprite on the 24px grid with a 2px round stroke.",
+      "Do keep lamps dark until they mean something.",
       "Do screenshot every UI change at 390×844 and 375×667, in light and dark, before shipping."
     ],
     "donts": [
       "Don't speak anything except directions and \"Rerouting\". The user asked for a quiet voice.",
       "Don't use the near-black \"dark\" map style. The user found it too dark, so night is \"fiord\".",
       "Don't use emoji or unicode characters as icons.",
-      "Don't colour anything red that doesn't ask the driver to act.",
+      "Don't colour anything red that doesn't ask the driver to act, apart from copied real signs.",
       "Don't set panel or button text below 15px. It has to read at arm's length on a mount.",
       "Don't set a display style on an element that also uses `hidden` without the global `[hidden] { display: none !important }` rule. That bug once covered the search bar."
     ]

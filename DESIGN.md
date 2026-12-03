@@ -6,44 +6,91 @@ colors:
   bezel: "#2C3A4F"
   well: "#223044"
   backlight-amber: "#FFB020"
+  amber-edge: "#C98A12"
   dial-white: "#EEF2F6"
   label-grey: "#8A9BB3"
   alarm-red: "#FF4D4D"
+  key-face: "#2A384C"
+  key-edge: "#384A63"
+  gauge-black: "#0B1018"
+  lamp-off: "#34435A"
+  wheel-silver: "#9AA3AD"
   sign-red: "#D0021B"
+  shield-red: "#C8102E"
+  shield-green: "#00843D"
+  sign-ink: "#111111"
 typography:
-  readout-xl:
+  turn:
     fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
-    fontSize: "46px"
+    fontSize: "40px"
     fontWeight: 700
     lineHeight: 1
-    letterSpacing: "-0.01em"
     fontFeature: "tnum"
-  readout:
+  speed:
+    fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
+    fontSize: "38px"
+    fontWeight: 700
+    lineHeight: 1
+    fontFeature: "tnum"
+  gauge:
     fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
     fontSize: "34px"
     fontWeight: 700
     lineHeight: 1
-    letterSpacing: "-0.01em"
     fontFeature: "tnum"
-  instruction:
+  trip:
+    fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
+    fontSize: "28px"
+    fontWeight: 700
+    fontFeature: "tnum"
+  wheel:
+    fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
+    fontSize: "26px"
+    fontWeight: 700
+    fontFeature: "tnum"
+  sign:
+    fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
+    fontSize: "22px"
+    fontWeight: 700
+    fontFeature: "tnum"
+  town:
     fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
     fontSize: "20px"
+    fontWeight: 600
+  instruction:
+    fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
+    fontSize: "19px"
     fontWeight: 500
     lineHeight: 1.2
+  row:
+    fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 500
+    lineHeight: 1.25
   body:
     fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
     fontSize: "17px"
     fontWeight: 500
     lineHeight: 1.25
+  chip:
+    fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 500
   label:
     fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 500
 rounded:
+  wheel: "2px"
+  shield: "4px"
+  gauge: "6px"
+  lamp: "9px"
   tag: "10px"
   chip: "12px"
   control: "14px"
   panel: "18px"
+  visor: "26px"
+  binnacle: "28px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -53,11 +100,11 @@ components:
   button-primary:
     backgroundColor: "{colors.backlight-amber}"
     textColor: "{colors.cluster}"
-    typography: "{typography.body}"
+    typography: "{typography.instruction}"
     rounded: "{rounded.control}"
     height: "50px"
-  button-quiet:
-    backgroundColor: "{colors.well}"
+  button-key:
+    backgroundColor: "{colors.key-face}"
     textColor: "{colors.dial-white}"
     rounded: "{rounded.control}"
     height: "50px"
@@ -67,25 +114,45 @@ components:
     textColor: "{colors.alarm-red}"
     rounded: "{rounded.control}"
     height: "50px"
-  panel:
+  binnacle:
     backgroundColor: "{colors.cluster}"
     textColor: "{colors.dial-white}"
-    rounded: "{rounded.panel}"
+    rounded: "{rounded.binnacle}"
+  roadbook:
+    backgroundColor: "{colors.cluster}"
+    textColor: "{colors.dial-white}"
+    rounded: "{rounded.visor}"
   input-search:
     backgroundColor: "{colors.cluster}"
     textColor: "{colors.dial-white}"
-    typography: "{typography.body}"
+    typography: "{typography.instruction}"
     rounded: "{rounded.panel}"
     padding: "13px 16px"
   chip-route:
     backgroundColor: "{colors.well}"
     textColor: "{colors.dial-white}"
+    typography: "{typography.chip}"
     rounded: "{rounded.chip}"
-    padding: "6px 4px"
   chip-route-selected:
     backgroundColor: "{colors.well}"
     textColor: "{colors.backlight-amber}"
     rounded: "{rounded.chip}"
+  odometer-wheel:
+    backgroundColor: "{colors.gauge-black}"
+    textColor: "{colors.dial-white}"
+    typography: "{typography.wheel}"
+    rounded: "{rounded.wheel}"
+    width: "22px"
+    height: "34px"
+  lamp-lit:
+    backgroundColor: "{colors.gauge-black}"
+    textColor: "{colors.backlight-amber}"
+    typography: "{typography.label}"
+    rounded: "{rounded.lamp}"
+  road-shield-dn:
+    backgroundColor: "{colors.shield-red}"
+    textColor: "#FFFFFF"
+    rounded: "{rounded.shield}"
 ---
 
 # Design System: Drum
@@ -94,112 +161,136 @@ components:
 
 **Creative North Star: "The Night Cluster"**
 
-Drum is a car's instrument cluster laid over the map. Every surface Drum draws is a dark, backlit panel, and the numbers that matter (distance to the next turn, time left, the speed you're doing) glow amber like dashboard readouts. The map is the windscreen: it stays bright and gets the space, and the panels sit on its edges the way a cluster sits under the glass.
+Drum is a car's instrument cluster laid over the map. A binnacle is docked to the bottom edge of the screen, a rally roadbook to the top, and between them the map is the windscreen. Everything Drum draws is a dark, backlit instrument: a needle-style speed dial, a rolling odometer with a silver tenths wheel, tell-tale lamps that light up only when something needs you, and keys that press down like physical buttons.
 
-The phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that animates for its own sake. Panels stay dark day and night; only the map switches (OpenFreeMap "liberty" by day, "fiord" when the iPhone is in dark mode). The user found the near-black "dark" map too dark, so dark stays a blue-grey, never black.
+The phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that moves unless a value changed. Panels stay dark day and night; only the map switches (OpenFreeMap "liberty" by day, "fiord" when the iPhone is in dark mode). The user found the near-black "dark" map too dark, so dark stays a blue-grey, never black.
 
-Controls feel solid and tactile, like physical car buttons: big, chunky, easy to hit with a thumb while driving.
+The design was chosen by mixing three explored directions: the Odometer's colours and dashboard, the Roadbook's top card (this turn and the next, with tulip diagrams and "at km" odometer readings), and the Signpost's list of towns ahead.
 
 **Key Characteristics:**
-- Dark backlit panels over a bright map, the same day and night.
-- Amber means "read this number"; red means "act now"; nothing else is coloured.
-- Condensed, tabular numerals that don't jitter as they change.
-- Thumb-sized controls (50px), drawn line icons in one 2px stroke.
+- A binnacle docked to the bottom edge, a roadbook docked to the top, the map between them.
+- Amber means "read this first"; red means "act now"; road shields keep their real colours.
+- Instruments behave like instruments: the dial arc fills, the odometer wheels roll forward, lamps are dark until lit.
+- Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.
 - The voice gives directions; everything else is shown, not spoken.
 
 ## Colors
 
-A night instrument panel: deep blue-grey metal, one warm backlight, one alarm.
+A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, and real road-sign colours where Drum copies a real sign.
 
 ### Primary
-- **Backlight Amber** (`backlight-amber`): the numbers that matter and nothing else. The next-turn distance, the time-left gauge, a traffic delay, the selected route choice, the Go button, the focus ring and the text caret.
+- **Backlight Amber** (`backlight-amber`): the distance to the next turn, the arrival time, the time-left gauge, the speed arc under the limit, a lit tell-tale lamp, the selected route chip, the Go key, the focus ring and the caret. **Amber Edge** (`amber-edge`) is the pressed-down lip of the Go key only.
 
 ### Neutral
-- **Cluster** (`cluster`): every panel Drum draws, including search, the route card, the turn banner, the speed ring, menus and toasts.
-- **Bezel** (`bezel`): panel edges, dividers between gauges and list rows, outlines of quiet controls.
-- **Well** (`well`): inset surfaces inside a panel, such as quiet buttons and route chips.
-- **Dial White** (`dial-white`): primary text and icons.
-- **Label Grey** (`label-grey`): units and secondary lines ("h left", "km to go", addresses). It passes 4.5:1 on Cluster.
+- **Cluster** (`cluster`): every panel: the binnacle, the roadbook, search, menus and toasts.
+- **Bezel** (`bezel`): panel edges, the dividers between roadbook cells, gauges and list rows, and the dial's empty track.
+- **Well** (`well`): inset surfaces such as route chips.
+- **Key Face / Key Edge** (`key-face`, `key-edge`): the face and lower lip of physical-looking keys.
+- **Gauge Black** (`gauge-black`): the recess behind the odometer wheels and the tell-tale lamps.
+- **Lamp Off** (`lamp-off`): an unlit tell-tale, barely visible until it lights up.
+- **Wheel Silver** (`wheel-silver`): the shading on the odometer's tenths wheel, which is silver with dark digits, as on a real odometer.
+- **Dial White** (`dial-white`): primary text, icons and tulip diagrams.
+- **Label Grey** (`label-grey`): units, secondary lines and the "then" row of the roadbook. It passes 4.5:1 on Cluster.
 
 ### Alarm
-- **Alarm Red** (`alarm-red`): over the speed limit, severe incidents (closures, accidents, major jams), the End control.
-- **Sign Red** (`sign-red`): only the ring of the speed-limit sign, which copies the real Romanian road sign (white disc, red ring, black number).
+- **Alarm Red** (`alarm-red`): over the speed limit (the arc and number turn red), severe incidents (closures, accidents, major jams), the End key.
+
+### Real signs
+- **Sign Red** (`sign-red`): the ring of the speed-limit sign (white disc, red ring, black number in **Sign Ink** (`sign-ink`)).
+- **Shield Red** (`shield-red`): DN road numbers, the colour Romanian national roads use.
+- **Shield Green** (`shield-green`): European E-road numbers. Other road numbers (A, DJ) stay neutral.
 
 ### Named Rules
-**The One Backlight Rule.** Amber marks the single most important number in each panel. If two things in one panel are amber, one of them is wrong.
+**The One Backlight Rule.** Amber marks the readout the driver needs first in each panel: the turn distance in the roadbook, the arrival time in the towns list. If two amber numbers compete in one panel, one of them is wrong.
 
-**The Alarm Means Act Rule.** Red appears only when the driver should do something: slow down, expect a closure, end the trip. It is never decoration.
+**The Alarm Means Act Rule.** Red appears only when the driver should do something: slow down, expect a closure, end the trip. Real sign colours are the one exception, because they copy signs the driver already knows.
 
 ## Typography
 
-**Display Font:** Barlow Semi Condensed (with -apple-system, system-ui)
-**Body Font:** Barlow Semi Condensed
+**Display and body font:** Barlow Semi Condensed (with -apple-system, system-ui)
 
-**Character:** One condensed grotesque with roots in highway signage: narrow enough to fit "Turn right onto Calea Turzii" on one line, and with tabular figures, so changing numbers stay still.
+**Character:** One condensed grotesque with roots in highway signage: narrow enough to fit "Keep left towards Turda" in a roadbook cell, with tabular figures, so changing numbers stay still.
 
 ### Hierarchy
-- **Readout XL** (700, 46px, line-height 1, tabular): the distance to the next turn. The largest thing on screen while driving.
-- **Readout** (700, 34px, line-height 1, tabular): the three card gauges (time left, arrival, km to go).
-- **Instruction** (500, 20px, 1.2): the turn message under the distance.
-- **Body** (500, 17–19px, 1.25): place names, list rows, buttons, the search field.
-- **Label** (500, 15px): units and secondary lines in Label Grey, lowercase.
+- **Turn** (700, 40px, tabular): the distance to the next turn, with its unit at 22px. The largest thing on screen while driving.
+- **Speed** (700, 38px, tabular): your speed inside the dial.
+- **Gauge** (700, 34px, tabular): the three route-preview gauges (time left, arrival, km to go).
+- **Trip** (700, 28px, tabular): average speed.
+- **Wheel** (700, 26px, tabular): odometer digits.
+- **Sign** (700, 22px, tabular): towns-list km, the "then" distance, summary values, sheet titles.
+- **Town** (600, 20px): town names in the towns list.
+- **Instruction** (500, 19px, 1.2): the turn message, the search field, keys.
+- **Row** (500, 18px): list rows and summary labels.
+- **Body** (500, 17px): default text and the "then" message.
+- **Chip** (500, 16px): route chips and the facts line.
+- **Label** (500, 15px): units and secondary lines in Label Grey, lowercase. Nothing smaller.
 
 ### Named Rules
-**The Numbers Lead Rule.** In a gauge, the number is set large and the unit sits small underneath ("3:24" over "h left"), never the other way round and never as an uppercase eyebrow.
+**The Numbers Lead Rule.** In a gauge, the number is set large and the unit sits small beside or under it ("13.8 km", "3:24" over "h left"), never the other way round and never as an uppercase eyebrow.
 
 ## Layout
 
 Phone-only, portrait, built around a mounted iPhone (tested at 390×844 and 375×667).
 
-- The map fills the screen. Panels float 10px from the edges and respect the safe areas.
-- **Top:** the search field and menu button while planning; the turn banner while driving.
-- **Top left, below the banner:** the speed ring while driving.
-- **Bottom:** the route card with the gauges, facts, route choices and one row of controls.
-- Inside panels the spacing runs 4 / 8 / 12 / 16px. Related items sit close together, and groups are separated by 10–12px.
-- The control row is one line: a wide primary action (Go), square 50px tools, and End. While driving it becomes Re-centre (only after you drag the map), Voice, Fuel and End.
+- **Planning:** search and menu float at the top. The binnacle at the bottom holds the gauges, the facts line, pass warnings, the altitude profile, route chips and the keys.
+- **Driving:** the roadbook is docked to the top edge with this turn and the next. The binnacle is docked to the bottom with, in order: the dial and trip computer (odometer, average, lamps); the altitude profile; the towns ahead and the destination; the keys.
+- The camera puts you just over halfway down the gap between the two panels, so you can see the road ahead. Map controls sit just above the binnacle (`--card-h`).
+- Short screens (720px tall or less) drop the roadbook's "then" row, the altitude profile while driving and the second town.
+- Inside panels the spacing runs 4 / 8 / 12 / 16px.
 
 ## Elevation & Depth
 
-Panels float on the map with one soft, offset shadow, and with tonal layering inside them: Well sits darker inside Cluster, and Bezel draws the edges. There is no stack of elevations, because everything Drum draws sits on one level above the map.
+Panels sit on the screen edges, so their shadow falls towards the map: `0 -6px 24px #0a0f1a59` under the binnacle, `0 6px 24px #0a0f1a73` under the roadbook and floating panels. Inside, depth comes from recesses (Gauge Black behind the wheels and lamps) and from keys that have a thicker lower lip and drop 2px when pressed.
 
 ### Shadow Vocabulary
-- **Panel float** (`box-shadow: 0 6px 24px #0a0f1a73`): every panel.
+- **Panel float** (`box-shadow: 0 6px 24px #0a0f1a73`): roadbook, search, sheet, toast.
+- **Binnacle** (`box-shadow: 0 -6px 24px #0a0f1a59`): the docked bottom panel.
 - **Marker lift** (`box-shadow: 0 2px 6px #0a0f1a80`): incident badges on the map.
+- **Lamp glow** (`filter: drop-shadow(0 0 4px)` in the lamp's colour): only on a lit tell-tale icon.
 
 ## Shapes
 
-Softly rounded rectangles, rounder at the outside and tighter inside: panels 18px, controls 14px, chips 12px, inline notes 10px. The speed ring and incident badges are full circles, because real gauges and road signs are round. Borders are 1px Bezel. A selected route choice gets a 1.5px amber edge.
+Docked panels are rounded only on the side facing the map: binnacle 28px top corners, roadbook 26px bottom corners. Floating panels use 18px, keys 14px, chips 12px, notes 10px, lamps 9px, the odometer recess 6px, road shields 4px and wheels 2px. The dial, limit sign and incident badges are circles or arcs, because real gauges and road signs are round.
 
 ## Components
 
-### Buttons
+### Keys
 Solid and tactile, sized for a thumb in a moving car.
-- **Shape:** 14px radius, 50px tall minimum.
-- **Primary (Go):** a solid Backlight Amber fill with Cluster-coloured text, weight 700. Only one primary button is on screen at a time.
-- **Quiet tools (save, fuel, offline, voice, re-centre):** Well fill, 1px Bezel edge, a 24px line icon, 50×50.
-- **End:** transparent, with an Alarm Red edge and text.
-- **Focus:** a 2px amber outline, offset 2px.
+- **Shape:** 14px radius, 50px tall minimum, 1px Key Edge with a 3px lower lip; pressed: the lip shrinks and the key drops 2px.
+- **Primary (Go):** Backlight Amber with Cluster text, Amber Edge lip. One per screen.
+- **Tools (save, fuel, offline, voice, re-centre):** Key Face, a 24px line icon, 50×50.
+- **End:** transparent with an Alarm Red edge and text.
+- **Focus:** 2px amber outline, offset 2px.
+
+### Roadbook (signature)
+A rally roadbook docked at the top: a grid of cells split by Bezel lines.
+- **This turn:** distance in Turn amber with a smaller unit; "at km 38.7" underneath (the odometer reading where the turn comes); a tulip diagram; the instruction with road shields.
+- **Then:** the turn after, in Label Grey: "then 4.2 km", a smaller tulip, the message.
+- **Tulip:** you enter from the dot at the bottom and leave along the arrow. Turns show the road you leave as a faint stub, roundabouts a ring, U-turns a hook, arrival an amber ring.
+
+### Speed dial (signature)
+A 140px arc from 0 to 140 km/h on a Bezel track. The arc fills amber up to your speed, with a red tick at the limit and the real limit sign at the top right. More than 5 km/h over the limit, the arc and number turn Alarm Red. Nothing is spoken.
+
+### Odometer
+Five wheels in a Gauge Black recess: four km digits on black wheels, then the tenths on a silver wheel. Wheels roll forward when a digit changes (0.5s ease-out; off under reduced motion). The same odometer opens the trip summary.
+
+### Tell-tale lamps
+Dark until lit. The traffic lamp lights amber (red if severe) within 10 km of an incident, showing the incident's icon and the distance. The break lamp (a cup) lights after 2 hours of driving without a 10-minute stop.
+
+### Altitude profile
+A filled Label Grey silhouette of the route's height, with an amber position line while driving, and the highest point beside it. Hidden on routes with less than 100 m of climb.
+
+### Towns ahead
+Like a Romanian distance sign: the next two towns on the route with their km, then the destination with its arrival time in amber and its km.
 
 ### Route chips
-- **Style:** Well fill, 1.5px Bezel edge, the time on top in weight 700 and the km below in Label Grey.
-- **Selected:** amber edge and amber time.
+Well fill, 1.5px Bezel edge, time over km; selected has an amber edge and amber time.
 
 ### Inputs / Fields
-- **Search:** a Cluster panel, Dial White text 19px, Label Grey placeholder "Where to?". The caret is amber, and the clear button is a Label Grey line ×.
-- **Focus:** a 2px amber outline.
+- **Search:** a Cluster panel, Dial White 19px text, Label Grey placeholder "Where to?", amber caret, a Label Grey line × to clear.
 
-### Lists (search results, saved and recent places, fuel, trips)
-- Rows separated by 1px Bezel, a name in Body over a Label Grey line. Optional leading icon in Label Grey (star for saved, clock for recent). An optional trailing action in amber ("Stop", ×).
-- **Empty:** a single row saying what happened and what to try ("Nothing found for “x”" over "Check the spelling, or add the town name").
-
-### Turn banner (signature)
-A wide Cluster panel at the top: a 56px solid Dial White arrow rotated to the manoeuvre (0° straight, ±45° bear, ±90° turn, ±135° sharp, 180° U-turn), the distance in Readout XL amber, and the instruction underneath.
-
-### Speed ring (signature)
-A 76px Cluster disc with your speed in Readout and "km/h" in Label, and the real limit sign (white disc, Sign Red ring) clipped to its top right. Over the limit by more than 5 km/h, the ring edge and the number turn Alarm Red. Nothing is spoken.
-
-### Incident badges
-30px circles on the route with an 18px line icon (car for a jam, cone for roadworks, minus-disc for a closure, triangle for anything else). Amber for slowdowns; Alarm Red for closures, accidents and major jams.
+### Sheets (menu, fuel, trips, trip summary)
+A Cluster dialog with list rows divided by Bezel. The trip summary opens with the odometer, then label/value rows; "Against the first estimate" is the one amber value. Trips opens with a map of Romania's 42 counties, visited ones filled amber.
 
 ### Icons
 One drawn set in `index.html`: a 24px grid, 2px round strokes and no fills, except the saved star, which fills amber. No emoji and no unicode symbols stand in for icons.
@@ -207,17 +298,17 @@ One drawn set in `index.html`: a 24px grid, 2px round strokes and no fills, exce
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep every panel on Cluster (#1A2433) with Bezel edges, day and night.
-- **Do** give each panel exactly one amber number, the one the driver needs first.
+- **Do** dock the two driving panels to the screen edges and keep the map between them.
+- **Do** give each panel one amber readout, the one the driver needs first.
 - **Do** make every tappable control at least 50px tall, with its action as its label or aria-label ("Find fuel", "Save this place").
 - **Do** use tabular numerals for anything that changes while driving.
-- **Do** draw any new icon in the sprite on the 24px grid with a 2px round stroke.
+- **Do** keep lamps dark until they mean something.
 - **Do** screenshot every UI change at 390×844 and 375×667, in light and dark, before shipping.
 
 ### Don't:
 - **Don't** speak anything except directions and "Rerouting". The user asked for a quiet voice.
 - **Don't** use the near-black "dark" map style. The user found it too dark, so night is "fiord".
 - **Don't** use emoji or unicode characters as icons.
-- **Don't** colour anything red that doesn't ask the driver to act.
+- **Don't** colour anything red that doesn't ask the driver to act, apart from copied real signs.
 - **Don't** set panel or button text below 15px. It has to read at arm's length on a mount.
 - **Don't** set a display style on an element that also uses `hidden` without the global `[hidden] { display: none !important }` rule. That bug once covered the search bar.

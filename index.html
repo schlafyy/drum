@@ -52,23 +52,9 @@
   li .lead { margin: -3px 10px 0 0; color: var(--dim); width: 20px; height: 20px; }
   small { color: var(--dim); font-size: 15px; }
 
-  /* next turn */
-  #next { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 10px; right: 10px; display: flex; align-items: center; gap: 14px; padding: 12px 16px 14px; }
-  #arrow { flex: 0 0 56px; height: 56px; fill: var(--ink); transition: transform .3s; }
-  #ndist { font-size: 46px; line-height: 1; color: var(--amber); }
-  #nmsg { margin-top: 4px; font-size: 20px; line-height: 1.2; }
-
-  /* speed */
-  #speedo { position: fixed; left: 12px; top: calc(env(safe-area-inset-top) + 128px); width: 76px; height: 76px; border-radius: 50%; display: grid; place-content: center; text-align: center; border-width: 3px; }
-  #speed { font-size: 30px; line-height: 1; }
-  #speedo small { font-size: 12px; }
-  #limit { position: absolute; top: -8px; right: -12px; width: 36px; height: 36px; border: 4px solid #D0021B; border-radius: 50%; background: #fff; color: #111; display: grid; place-content: center; font-size: 16px; box-sizing: border-box; }
-  #limit:empty { display: none; }
-  #speedo.over { border-color: var(--alarm); }
-  #speedo.over #speed { color: var(--alarm); }
-
   /* route card */
-  #card { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px); padding: 14px 14px 12px; }
+  /* the cluster is docked to the bottom edge like a dashboard binnacle */
+  #card { position: fixed; left: 0; right: 0; bottom: 0; padding: 16px 14px calc(env(safe-area-inset-bottom) + 12px); border-width: 1px 0 0; border-radius: 28px 28px 0 0; box-shadow: 0 -6px 24px #0a0f1a59; }
   #gauges { display: grid; grid-template-columns: 1.2fr 1fr 1fr; }
   #gauges div + div { border-left: 1px solid var(--bezel); padding-left: 12px; }
   #gauges b { display: block; font-size: 34px; line-height: 1; }
@@ -81,18 +67,95 @@
   #choices button { flex: 1; min-width: 0; display: grid; padding: 6px 4px; border: 1.5px solid var(--bezel); border-radius: 12px; background: var(--well); font-size: 16px; white-space: nowrap; }
   #choices button.on { border-color: var(--amber); color: var(--amber); }
   #btns { display: flex; gap: 8px; margin-top: 12px; }
-  #btns button { flex: 1; min-height: 50px; border: 1px solid var(--bezel); border-radius: 14px; background: var(--well); font-size: 19px; font-weight: 700; }
+  #btns button { flex: 1; min-height: 50px; border: 1px solid #384a63; border-bottom-width: 3px; border-radius: 14px; background: linear-gradient(#2a384c, #1e2938); font-size: 19px; font-weight: 700; }
+  #btns button:active { border-bottom-width: 1px; transform: translateY(2px); } /* keys press down like physical buttons */
   #btns .icon { flex: 0 0 50px; display: grid; place-content: center; }
   #centre .i { margin: -2px 6px 0 0; width: 20px; height: 20px; }
   #save.on .i { fill: var(--amber); stroke: var(--amber); }
-  #go { background: var(--amber) !important; border-color: var(--amber) !important; color: var(--cluster); }
+  #go { background: var(--amber) !important; border-color: #C98A12 !important; color: var(--cluster); }
   #clear { background: none !important; border-color: var(--alarm) !important; color: var(--alarm); }
   #centre { display: flex; align-items: center; justify-content: center; }
   body:not(.driving) #btns #mute, body:not(.free) #btns #centre { display: none; } /* driving-only buttons */
-  body.driving #top, body.driving #go, body.driving #save, body.driving #offline, body.driving #choices { display: none; }
+  body.driving #top, body.driving #go, body.driving #save, body.driving #offline, body.driving #choices,
+  body.driving #gauges, body.driving #info, body:not(.driving) #cluster, body:not(.driving) #towns { display: none; }
+
+  /* roadbook: this turn and the one after, docked to the top edge */
+  #rb { position: fixed; top: 0; left: 0; right: 0; padding-top: env(safe-area-inset-top); border-width: 0 0 1px; border-radius: 0 0 26px 26px; overflow: hidden; }
+  #rb .row { display: grid; grid-template-columns: 124px 72px 1fr; }
+  #rb .row > * { padding: 12px 10px; min-width: 0; }
+  #rb .row > * + * { border-left: 1px solid var(--bezel); }
+  #rb .then { border-top: 1px solid var(--bezel); color: var(--dim); }
+  #rb .then > * { padding-block: 8px; }
+  #ndist { display: block; white-space: nowrap; font-size: 40px; line-height: 1; color: var(--amber); }
+  #nat { display: block; margin-top: 6px; }
+  #ndist small { color: inherit; font-size: 22px; }
+  #nmsg { font-size: 19px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #tdist { font-size: 22px; } #tmsg { font-size: 17px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tulip { display: grid; place-content: center; color: var(--ink); }
+  .then .tulip { color: var(--dim); }
+  .tulip svg { width: 54px; height: 54px; overflow: visible; }
+  .then .tulip svg { width: 40px; height: 40px; }
+  .tulip .road { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .tulip .head, .tulip .dot { fill: currentColor; }
+  .tulip .other, .tulip .ring { fill: none; stroke: var(--dim); stroke-width: 3; stroke-linecap: round; opacity: .7; }
+  .tulip .goal { fill: none; stroke: var(--amber); stroke-width: 4; }
+  .shield { display: inline-block; margin: 6px 4px 0 0; padding: 0 6px; border: 1.5px solid #fff; border-radius: 4px; background: var(--well); color: #fff; font-size: 15px; font-weight: 700; }
+  .shield.dn { background: #C8102E; } .shield.e { background: #00843D; } /* the real Romanian road-number colours */
+
+  /* cluster: speed dial, odometer, average, tell-tale lamps */
+  #cluster { display: flex; gap: 14px; align-items: center; }
+  #dial { position: relative; flex: 0 0 140px; height: 96px; }
+  #dial svg { width: 140px; height: 84px; }
+  #dial .track, #arc { fill: none; stroke-width: 9; stroke-linecap: round; }
+  #dial .track { stroke: var(--bezel); } #arc { stroke: var(--amber); transition: stroke-dasharray .6s; }
+  #tick { stroke: var(--alarm); stroke-width: 4; stroke-linecap: round; }
+  #speed { position: absolute; left: 0; right: 0; bottom: 20px; text-align: center; font-size: 38px; line-height: 1; }
+  #dial small { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; }
+  #dial.over #arc { stroke: var(--alarm); } #dial.over #speed { color: var(--alarm); }
+  #limit { position: absolute; top: -6px; right: -6px; width: 36px; height: 36px; border: 4px solid #D0021B; border-radius: 50%; background: #fff; color: #111; display: grid; place-content: center; font-size: 16px; box-sizing: border-box; }
+  #limit:empty { display: none; }
+  #tripc { flex: 1; min-width: 0; }
+  .odo { display: inline-flex; gap: 2px; padding: 3px; background: #0b1018; border: 1px solid var(--bezel); border-radius: 6px; vertical-align: middle; }
+  .odo .w { width: 22px; height: 34px; overflow: hidden; border-radius: 2px; background: linear-gradient(#05080d, #1d2532 45%, #1d2532 55%, #05080d); }
+  .odo .w:last-child { background: linear-gradient(#9aa3ad, #EEF2F6 45%, #EEF2F6 55%, #9aa3ad); color: #111; } /* tenths wheel */
+  .odo .s { display: flex; flex-direction: column; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+  .odo .s span { height: 34px; display: grid; place-content: center; font-size: 26px; font-weight: 700; }
+  #avg { margin-top: 8px; } #avg b { font-size: 28px; }
+  #lamps { display: flex; gap: 6px; margin-top: 8px; }
+  .lamp { display: flex; white-space: nowrap; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 9px; background: #0b1018; color: #34435a; font-size: 15px; }
+  .lamp .i { width: 20px; height: 20px; }
+  .lamp:not(.on) span { display: none; }
+  .lamp.on { color: var(--amber); box-shadow: inset 0 0 0 1px #FFB02055; } .lamp.on .i { filter: drop-shadow(0 0 4px #FFB020aa); }
+  .lamp.on.severe { color: var(--alarm); box-shadow: inset 0 0 0 1px #FF4D4D55; } .lamp.on.severe .i { filter: drop-shadow(0 0 4px #FF4D4Daa); }
+
+  /* altitude profile */
+  #alt { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  #alt div { line-height: 1.1; } #alt b { display: block; font-size: 20px; }
+  #alt svg { flex: 1; height: 36px; }
+  #altpath { fill: #8A9BB333; stroke: var(--dim); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  #altpos { stroke: var(--amber); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  body:not(.driving) #altpos { display: none; }
+
+  /* towns ahead, like a distance sign */
+  #towns { list-style: none; margin: 10px 0 0; padding: 6px 0 0; border-top: 1px solid var(--bezel); }
+  #towns li { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px; font-size: 20px; font-weight: 600; }
+  #towns li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #towns b { font-size: 22px; } #towns .eta { color: var(--amber); margin-right: 6px; }
+
+  @media (max-height: 720px) { /* small iPhones: keep room for the map */
+    #rb .then, body.driving #alt, #towns .town ~ .town { display: none; }
+  }
+
+  /* trip summary + counties map */
+  #sheet li.stat { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 2px; font-size: 18px; }
+  #sheet li.stat b { font-size: 22px; text-align: right; } #sheet li.stat b.am { color: var(--amber); }
+  #sheet li.plain { display: block; padding: 6px 2px 12px; }
+  .ro { display: block; width: 100%; height: auto; margin-bottom: 6px; }
+  .ro path { fill: var(--well); stroke: var(--bezel); stroke-width: 1; }
+  .ro path.on { fill: #FFB02080; stroke: var(--amber); }
 
   /* faster route, toast, sheet */
-  #offer { position: fixed; left: 100px; right: 10px; top: calc(env(safe-area-inset-top) + 128px); padding: 12px 14px; border-color: var(--amber); }
+  #offer { position: fixed; left: 10px; right: 10px; top: calc(var(--rb-h, 120px) + 10px); padding: 12px 14px; border-color: var(--amber); }
   #offer div { display: flex; gap: 8px; margin-top: 10px; }
   #offer button { flex: 1; padding: 10px; border: 0; border-radius: 12px; background: var(--amber); color: var(--cluster); font-weight: 700; }
   #offer button + button { background: var(--well); color: var(--ink); }
@@ -106,10 +169,10 @@
   .incident.severe { background: var(--alarm); color: #fff; }
   .incident .i { width: 18px; height: 18px; stroke-width: 2.4; }
   #warn .i { width: 18px; height: 18px; margin: -3px 6px 0 0; }
-  .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 250px); }
+  .maplibregl-ctrl-bottom-right { bottom: calc(max(var(--card-h, 0px), env(safe-area-inset-bottom)) + 10px); }
   .maplibregl-ctrl-group { background: var(--cluster); border: 1px solid var(--bezel); border-radius: 14px; }
   .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); } /* white icons, blue stays blue */
-  @media (prefers-reduced-motion: reduce) { #arrow { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .odo .s, #arc { transition: none; } }
 </style>
 </head>
 <body>
@@ -129,6 +192,7 @@
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17v.01"/></symbol>
   <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16.5v-4l2-5.5h10l2 5.5v4zM5 12.5h14M8 16.5v2M16 16.5v2"/></symbol>
   <symbol id="i-cone" viewBox="0 0 24 24"><path d="M9 19l3-14 3 14M5.5 19h13M10.3 13h3.4"/></symbol>
+  <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M5 9.5h11V14a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 11h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5v3M12.5 3.5v3"/></symbol>
   <symbol id="i-closed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/></symbol>
 </svg>
 <div id="map"></div>
@@ -144,7 +208,26 @@
     <div><b id="gkm" class="num"></b><small>km to go</small></div>
   </div>
   <div id="info"></div>
+  <div id="cluster">
+    <div id="dial">
+      <svg viewBox="0 0 140 84" aria-hidden="true"><path class="track" d="M10 76A60 60 0 0 1 130 76" pathLength="140"/><path id="arc" d="M10 76A60 60 0 0 1 130 76" pathLength="140" stroke-dasharray="0 999"/><line id="tick"/></svg>
+      <b id="speed" class="num"></b><small>km/h</small><div id="limit" class="num"></div>
+    </div>
+    <div id="tripc">
+      <div><span id="odo" class="odo num"></span> <small>km driven</small></div>
+      <div id="avg"><b class="num"></b> <small>km/h average</small></div>
+      <div id="lamps">
+        <span id="linc" class="lamp"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><span></span></span>
+        <span id="lbreak" class="lamp"><svg class="i" aria-hidden="true"><use href="#i-coffee"/></svg><span>Time for a break</span></span>
+      </div>
+    </div>
+  </div>
   <div id="warn"></div>
+  <div id="alt" hidden>
+    <div><b id="altmax" class="num"></b><small>highest</small></div>
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path id="altpath"/><line id="altpos" y1="0" y2="30"/></svg>
+  </div>
+  <ul id="towns"></ul>
   <div id="choices"></div>
   <div id="btns">
     <button id="go">Go</button>
@@ -156,11 +239,18 @@
     <button id="clear">End</button>
   </div>
 </div>
-<div id="next" class="panel" hidden>
-  <svg id="arrow" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 L40 22 H30 V44 H18 V22 H8 Z"/></svg>
-  <div><div id="ndist" class="num"></div><div id="nmsg"></div></div>
+<div id="rb" class="panel" hidden>
+  <div class="row now">
+    <div><b id="ndist" class="num"></b><small id="nat"></small></div>
+    <div class="tulip"><svg id="tulip" viewBox="0 0 60 60" aria-hidden="true"></svg></div>
+    <div><div id="nmsg"></div><div id="nshields"></div></div>
+  </div>
+  <div id="then" class="row then">
+    <div><small>then</small> <b id="tdist" class="num"></b></div>
+    <div class="tulip"><svg id="tulip2" viewBox="0 0 60 60" aria-hidden="true"></svg></div>
+    <div id="tmsg"></div>
+  </div>
 </div>
-<div id="speedo" class="panel" hidden><div id="limit" class="num"></div><b id="speed" class="num"></b><small>km/h</small></div>
 <div id="offer" class="panel" hidden><span></span><div><button id="take">Switch</button><button id="skip">Keep my route</button></div></div>
 <div id="toast" class="panel" hidden></div>
 <dialog id="sheet" class="panel"><h3></h3><ul></ul><form method="dialog"><button>Close</button></form></dialog>

@@ -107,3 +107,69 @@ export function gaugeTime(seconds) {
   const m = Math.round(seconds / 60);
   return m < 60 ? [`${m}`, 'min left'] : [`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, 'h left'];
 }
+
+// Towns the route passes (within `near` metres), as { name, at } with `at` = metres along the route.
+// `towns` is [[name, lat, lon], ...]. Skips the start and the destination's own town.
+export function townsAlong(points, cum, towns, near = 2500) {
+  if (points.length < 2) return [];
+  const lats = points.map(p => p.latitude), lons = points.map(p => p.longitude), pad = 0.05;
+  const [s, n, w, e] = [Math.min(...lats) - pad, Math.max(...lats) + pad, Math.min(...lons) - pad, Math.max(...lons) + pad];
+  const total = cum[cum.length - 1], step = Math.max(1, Math.floor(points.length / 3000)); // shortcut: every k-th point on very long routes
+  const found = [];
+  for (const [name, lat, lon] of towns) {
+    if (lat < s || lat > n || lon < w || lon > e) continue;
+    const t = { latitude: lat, longitude: lon };
+    let best = Infinity, at = 0;
+    for (let i = 0; i < points.length; i += step) {
+      const d = distance(t, points[i]);
+      if (d < best) { best = d; at = cum[i]; }
+    }
+    if (best < near && at > 1500 && at < total - 3000) found.push({ name, at });
+  }
+  return found.sort((a, b) => a.at - b.at);
+}
+
+// `n` points spread evenly by distance along the route (for the altitude profile).
+export function sampleAlong(points, cum, n) {
+  const total = cum[cum.length - 1], out = [];
+  for (let k = 0, i = 0; k < n; k++) {
+    const want = total * k / (n - 1);
+    while (i < cum.length - 1 && cum[i] < want) i++;
+    out.push(points[i]);
+  }
+  return out;
+}
+
+// Which county a point is in. `counties` is [{ name, rings: [[[lon, lat], ...], ...] }].
+const inRing = (ring, x, y) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+export const countyAt = (counties, lon, lat) => counties.find(c => c.rings.some(r => inRing(r, lon, lat)))?.name ?? null;
+
+// Odometer wheels: metres -> "01284" (four km digits, then tenths).
+export const odoDigits = m => String(Math.min(99999, Math.floor(m / 100))).padStart(5, '0');
+
+// Time for a break: two hours of driving since the last stop of 10 minutes or more.
+export const BREAK_AFTER = 2 * 3600e3, STOP_RESETS = 10 * 60e3;
+export function breakClock(s, moving, now) {
+  if (moving) return { since: s.stillSince && now - s.stillSince >= STOP_RESETS ? now : s.since, stillSince: null };
+  return { since: s.since, stillSince: s.stillSince ?? now };
+}
+
+// Roadbook "tulip": you come in from the dot at the bottom and leave along the arrow. Returns SVG markup (60x60 box).
+export function tulip(maneuver = '') {
+  const a = turnAngle(maneuver) * Math.PI / 180, round = maneuver.startsWith('ROUNDABOUT');
+  const r = round ? 11 : 0, ex = 30 + Math.sin(a) * 26, ey = 30 - Math.cos(a) * 26;
+  const ax = Math.sin(a), ay = -Math.cos(a), bx = -ay, by = ax; // arrow direction and its normal
+  const head = `M${ex + ax * 2},${ey + ay * 2} L${ex - ax * 9 + bx * 6},${ey - ay * 9 + by * 6} L${ex - ax * 9 - bx * 6},${ey - ay * 9 - by * 6}Z`;
+  if (maneuver.startsWith('ARRIVE')) return '<path class="road" d="M30 56V24"/><circle class="goal" cx="30" cy="16" r="8"/>';
+  if (Math.abs(a) > 3) return '<path class="road" d="M38 56V24a8 8 0 0 0-16 0v20"/><path class="head" d="M22 52l-6-10h12z"/><circle class="dot" cx="38" cy="56" r="4"/>';
+  const out = `M${30 + ax * r},${30 + ay * r} L${ex - ax * 6},${ey - ay * 6}`;
+  return (round ? '<circle class="ring" cx="30" cy="30" r="11"/>' : Math.abs(a) > 0.1 ? '<path class="other" d="M30 30V6"/>' : '')
+    + `<path class="road" d="M30 56V${30 + r} ${out}"/><path class="head" d="${head}"/><circle class="dot" cx="30" cy="56" r="4"/>`;
+}

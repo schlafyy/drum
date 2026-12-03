@@ -83,3 +83,45 @@ test('turn arrows and time gauge', () => {
   assert.deepEqual(gaugeTime(42 * 60), ['42', 'min left']);
   assert.deepEqual(gaugeTime(204 * 60), ['3:24', 'h left']);
 });
+
+import { readFileSync } from 'node:fs';
+import { townsAlong, sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip } from './route.js';
+
+test('towns along the route, in order, without start and destination', () => {
+  const line = Array.from({ length: 101 }, (_, i) => ({ latitude: 46, longitude: 23 + i * 0.01 })); // ~77 km east
+  const cum = cumulative(line);
+  const towns = [['Far', 46.5, 23.5], ['Second', 46.01, 23.7], ['First', 45.99, 23.3], ['Start', 46, 23.001], ['End', 46, 23.995]];
+  assert.deepEqual(townsAlong(line, cum, towns).map(t => t.name), ['First', 'Second']);
+});
+
+test('even samples by distance', () => {
+  const line = [0, 1, 2, 3, 10].map(i => ({ latitude: 46, longitude: 23 + i * 0.01 }));
+  const s = sampleAlong(line, cumulative(line), 3);
+  assert.equal(s.length, 3);
+  assert.equal(s[0], line[0]);
+  assert.equal(s[2], line[4]);
+});
+
+test('county lookup with the real outlines', () => {
+  const counties = JSON.parse(readFileSync(new URL('./data/counties.json', import.meta.url)));
+  assert.equal(counties.length, 42);
+  assert.equal(countyAt(counties, 23.59, 46.77), 'Cluj');
+  assert.equal(countyAt(counties, 25.6, 45.65), 'Brașov');
+  assert.equal(countyAt(counties, 26.1, 44.43), 'București');
+  assert.equal(countyAt(counties, 19, 47), null); // Hungary
+});
+
+test('odometer, break clock and tulips', () => {
+  assert.equal(odoDigits(128440), '01284');
+  assert.equal(odoDigits(5), '00000');
+  let s = { since: 0, stillSince: null };
+  s = breakClock(s, false, 1000);
+  s = breakClock(s, true, 5 * 60e3); // short stop: the clock keeps running
+  assert.equal(s.since, 0);
+  s = breakClock(breakClock(s, false, BREAK_AFTER), true, BREAK_AFTER + 11 * 60e3); // a real break resets it
+  assert.equal(s.since, BREAK_AFTER + 11 * 60e3);
+  assert.match(tulip('TURN_RIGHT'), /class="other"/);
+  assert.match(tulip('ROUNDABOUT_LEFT'), /class="ring"/);
+  assert.match(tulip('ARRIVE'), /class="goal"/);
+  assert.doesNotMatch(tulip('STRAIGHT'), /NaN/);
+});

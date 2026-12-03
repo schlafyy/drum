@@ -4,7 +4,7 @@
 const APP = 'app-v1', TILES = 'tiles-v1';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(['./', 'index.html', 'app.js', 'route.js', 'manifest.webmanifest', 'icon-180.png'])));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(['./', 'index.html', 'app.js', 'route.js', 'data/towns.json', 'data/counties.json', 'manifest.webmanifest', 'icon-180.png'])));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {

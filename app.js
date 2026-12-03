@@ -1,6 +1,7 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
-  incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, turnAngle, gaugeTime,
+  incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
+  townsAlong, sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -10,6 +11,10 @@ const $ = s => document.querySelector(s);
 const q = $('#q'), results = $('#results'), card = $('#card');
 const load = k => JSON.parse(localStorage[k] || '[]');
 const keep = (k, v) => (localStorage[k] = JSON.stringify(v));
+const seenCounties = () => JSON.parse(localStorage.counties || '{}'); // county -> first visit time
+let TOWNS = [], COUNTIES = [];
+fetch('data/towns.json').then(r => r.json()).then(t => (TOWNS = t)).catch(() => {});
+fetch('data/counties.json').then(r => r.json()).then(c => (COUNTIES = c)).catch(() => {});
 // An icon from the sprite in index.html.
 function icon(name, cls = '') {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
@@ -23,7 +28,8 @@ function icon(name, cls = '') {
 // --- Map (dark style when the iPhone is in dark mode, e.g. "Automatic" switches at sunset) ---
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const styleUrl = () => `https://tiles.openfreemap.org/styles/${dark.matches ? 'fiord' : 'liberty'}`;
-const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6, attributionControl: { compact: true } }); // Romania
+const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6, attributionControl: { compact: true,
+  customAttribution: 'Towns: GeoNames (CC BY). Counties: geoBoundaries (CC BY). Altitude: Open-Meteo' } }); // Romania
 dark.addEventListener('change', () => map.setStyle(styleUrl(), { diff: false }));
 
 const geo = new maplibregl.GeolocateControl({
@@ -49,17 +55,36 @@ map.on('style.load', () => { // first load and after every day/night switch
 const setRoute = data => { routeData = data; map.getSource('route')?.setData(data); };
 
 let here = null, dest = null, stops = [], choices = [], trip = null, markers = [], log = null;
-let timer = null, lock = null, driving = false, following = true;
+let timer = null, lock = null, driving = false, following = true, countyCheck = 0;
+for (const el of [card, $('#rb')]) { // panel heights, for the map controls and the faster-route offer
+  new ResizeObserver(() => document.body.style.setProperty(el === card ? '--card-h' : '--rb-h', `${el.offsetHeight}px`)).observe(el);
+}
 
 geo.on('geolocate', p => {
-  const c = p.coords;
+  const c = p.coords, now = Date.now();
   here = c;
   if (log && c.accuracy < 30 && (c.speed ?? 1) > 1) { // trip log: count only real movement, not GPS jitter
     if (log.last) log.m += distance(log.last, c);
     log.last = c;
+    log.top = Math.max(log.top, (c.speed ?? 0) * 3.6);
   }
+  if (log) Object.assign(log, breakClock(log, (c.speed ?? 0) > 2, now));
+  if (c.accuracy < 200 && now - countyCheck > 20000) { countyCheck = now; visitCounty(c); }
   if (driving && trip) drive(c);
 });
+
+// Counties collected: every county you've been in with the app open.
+function visitCounty(c) {
+  const name = countyAt(COUNTIES, c.longitude, c.latitude);
+  if (!name) return;
+  const seen = seenCounties();
+  if (!seen[name]) {
+    seen[name] = Date.now();
+    localStorage.counties = JSON.stringify(seen);
+    log?.fresh.add(name);
+  }
+  log?.counties.add(name);
+}
 
 // --- TomTom ---
 function askKey() {
@@ -234,6 +259,8 @@ function pick(n, fit) {
     limits: sections.filter(x => x.sectionType === 'SPEED_LIMIT'),
     legEnds: r.legs.slice(0, -1).map(l => (legEnd += l.summary.lengthInMeters)), // where each stop is
     passes: closedPasses(points, new Date()),
+    towns: townsAlong(points, cumulative(points), TOWNS), alt: null,
+    ahead: sections.filter(x => x.sectionType === 'TRAFFIC' && notable(x)).sort((a, b) => a.startPointIndex - b.startPointIndex),
     at: Date.now(), i: 0, off: 0,
     spoken: trip?.spoken ?? new Set(), // kept across refreshes so nothing is said twice
   };
@@ -257,6 +284,8 @@ function pick(n, fit) {
   });
 
   showTrip(trip.total, trip.time);
+  drawAlt();
+  elevation(trip);
   $('#warn').replaceChildren(...trip.passes.flatMap((p, k) => [k ? '\n' : '', icon('alert'), `${p.name}: ${p.note}`]));
   $('#choices').replaceChildren(...(choices.length > 1 ? choices.map((c, k) => {
     const b = document.createElement('button');
@@ -275,7 +304,7 @@ function pick(n, fit) {
     const b = new maplibregl.LngLatBounds();
     choices.forEach(c => c.legs.forEach(l => l.points.forEach(p => b.extend([p.longitude, p.latitude]))));
     unfollow();
-    map.fitBounds(b, { padding: { top: 90, bottom: 280, left: 40, right: 40 } });
+    map.fitBounds(b, { padding: { top: 90, bottom: card.offsetHeight + 20, left: 40, right: 40 } });
   }
 }
 map.on('click', 'route', e => {
@@ -300,7 +329,86 @@ function showTrip(metres, seconds) {
     if (cls) span.className = cls;
     return span;
   }));
+  return arrive;
 }
+
+// Like a distance sign: the next towns on the route, then the destination with its arrival time.
+function showTowns(along, left, arrive) {
+  const row = (cls, name, ...right) => {
+    const li = document.createElement('li'), n = document.createElement('span');
+    li.className = cls;
+    n.textContent = name;
+    li.append(n, ...right);
+    return li;
+  };
+  const el = (tag, text, cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
+  const km = m => [el('b', Math.max(1, Math.round(m / 1000)), 'num'), el('small', 'km')];
+  $('#towns').replaceChildren(
+    ...trip.towns.filter(t => t.at > along + 300).slice(0, 2).map(t => row('town', t.name, ...km(t.at - along))),
+    row('dest', dest.name, el('b', arrive, 'num eta'), ...km(left)),
+  );
+}
+
+// Altitude along the route (Open-Meteo, free, no key). Skipped quietly without signal.
+async function elevation(t) {
+  const s = sampleAlong(t.points, t.cum, 100);
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${s.map(p => p.latitude.toFixed(4))}&longitude=${s.map(p => p.longitude.toFixed(4))}`);
+    const e = (await res.json()).elevation;
+    if (trip === t && Array.isArray(e)) { t.alt = e; drawAlt(); }
+  } catch {}
+}
+function drawAlt() {
+  const e = trip?.alt, lo = e && Math.min(...e), hi = e && Math.max(...e);
+  $('#alt').hidden = !e || hi - lo < 100; // flat route: keep the space for the map
+  if ($('#alt').hidden) return;
+  const pts = e.map((v, k) => `${(k / (e.length - 1) * 100).toFixed(1)},${(29 - (v - lo) / (hi - lo) * 26).toFixed(1)}`);
+  $('#altpath').setAttribute('d', `M0,30L${pts.join('L')}L100,30Z`);
+  $('#altmax').textContent = `${Math.round(hi)} m`;
+  if (log) log.altMax = Math.max(log.altMax ?? 0, Math.round(hi));
+}
+
+// Odometer: one rolling wheel per digit. Each wheel holds 0-9 twice, so it always rolls forward (9 -> 4 goes through 0).
+function setOdo(el, m) {
+  const ds = odoDigits(m);
+  if (!el.children.length) el.append(...[...ds].map(() => {
+    const w = document.createElement('span'), s = document.createElement('span');
+    w.className = 'w';
+    s.className = 's';
+    for (let d = 0; d < 20; d++) s.append(Object.assign(document.createElement('span'), { textContent: d % 10 }));
+    w.append(s);
+    return w;
+  }));
+  [...ds].forEach((ch, k) => {
+    const s = el.children[k].firstChild, pos = +(s.dataset.p ?? 0), cur = pos % 10, d = +ch;
+    if (d === cur) return;
+    if (pos >= 10) { // back to the first round without animating, then roll on
+      s.style.transition = 'none';
+      s.style.transform = `translateY(${-cur * 34}px)`;
+      s.offsetHeight;
+      s.style.transition = '';
+    }
+    const to = d > cur ? d : 10 + d;
+    s.dataset.p = to;
+    s.style.transform = `translateY(${-to * 34}px)`;
+  });
+  el.setAttribute('aria-label', `${(m / 1000).toFixed(1)} km`);
+}
+
+// Speed dial: arc from 0 to 140 km/h, a red tick at the limit.
+function setDial(kmh, limit, over) {
+  $('#arc').setAttribute('stroke-dasharray', `${Math.min(kmh ?? 0, 140)} 999`);
+  const tick = $('#tick');
+  if (limit) {
+    const a = Math.PI * Math.min(limit, 140) / 140, x = r => 70 - r * Math.cos(a), y = r => 76 - r * Math.sin(a);
+    Object.entries({ x1: x(50), y1: y(50), x2: x(70), y2: y(70) }).forEach(([k, v]) => tick.setAttribute(k, v.toFixed(1)));
+  }
+  tick.style.display = limit ? '' : 'none';
+  $('#dial').classList.toggle('over', !!over);
+}
+
+const shields = nums => (nums ?? []).slice(0, 3).map(n =>
+  Object.assign(document.createElement('span'), { textContent: n, className: `shield${/^DN/.test(n) ? ' dn' : /^E\s?\d/.test(n) ? ' e' : ''}` }));
 
 function offer(route, saves) {
   const o = $('#offer');
@@ -344,9 +452,13 @@ $('#go').onclick = () => {
   driving = following = true;
   document.body.classList.add('driving');
   document.body.classList.remove('free');
-  $('#next').hidden = $('#speedo').hidden = false;
+  $('#rb').hidden = false;
   say('Starting route', true); // iPhone only allows speech after a tap: this silent sentence unlocks it
-  log = { start: Date.now(), m: 0, last: null, to: dest.name };
+  log = { start: Date.now(), m: 0, last: null, to: dest.name, top: 0, since: Date.now(), stillSince: null,
+    eta: Date.now() + trip.time * 1000, counties: new Set(), fresh: new Set(), arrived: false };
+  $('#odo').replaceChildren();
+  setOdo($('#odo'), 0);
+  if (here) visitCounty(here);
   if (choices.length > 1) { choices = [choices[chosen]]; pick(0, false); } // drop the grey alternatives
   unfollow();
   if (Date.now() - trip.at > 120000) refresh().catch(() => {}); // route was planned a while ago: fresh traffic
@@ -374,7 +486,9 @@ function drive(c) {
   }
 
   const left = Math.max(0, t.total - at.along);
-  showTrip(left, t.time * left / t.total);
+  showTowns(at.along, left, showTrip(left, t.time * left / t.total));
+  $('#altpos').setAttribute('x1', (at.along / t.total * 100).toFixed(1));
+  $('#altpos').setAttribute('x2', (at.along / t.total * 100).toFixed(1));
   const v = Math.max(c.speed || 0, 8); // m/s, at least ~30 km/h so warnings never come too late
 
   // Speed limit, with a little leeway for GPS error.
@@ -383,7 +497,19 @@ function drive(c) {
   const over = limit && kmh > limit + 5;
   $('#limit').textContent = limit ?? '';
   $('#speed').textContent = kmh ?? '–';
-  $('#speedo').classList.toggle('over', !!over);
+  setDial(kmh, limit, over);
+
+  // Trip computer and tell-tale lamps.
+  setOdo($('#odo'), log.m);
+  const hours = (Date.now() - log.start) / 3600e3;
+  $('#avg b').textContent = log.m > 500 ? Math.round(log.m / 1000 / hours) : '–';
+  const inc = t.ahead.map(x => ({ x, d: t.cum[x.startPointIndex] - at.along })).find(o => o.d > -200 && o.d < 10000);
+  const lamp = $('#linc');
+  lamp.className = inc ? `lamp on${incidentSevere(inc.x) ? ' severe' : ''}` : 'lamp';
+  lamp.querySelector('use').setAttribute('href', `#i-${inc ? incidentIcon(inc.x) : 'car'}`);
+  lamp.querySelector('span').textContent = inc ? (inc.d > 0 ? fmtDistance(inc.d) : 'here') : ''; // the icon says what it is
+  lamp.title = inc ? incidentText(inc.x) : '';
+  $('#lbreak').classList.toggle('on', Date.now() - log.since > BREAK_AFTER);
 
   // Turn-by-turn.
   const step = t.steps.find(x => x.routeOffsetInMeters > at.along);
@@ -391,9 +517,19 @@ function drive(c) {
     const k = step.point ? `${step.point.latitude},${step.point.longitude}` : step.message; // same turn after a refresh = same key
     const dist = step.routeOffsetInMeters - at.along;
     const soon = Math.max(300, v * 25), now = Math.max(40, v * 5);
-    $('#ndist').textContent = fmtDistance(dist);
+    const after = t.steps[t.steps.indexOf(step) + 1];
+    const [n, unit] = fmtDistance(dist).split(' ');
+    $('#ndist').replaceChildren(n, Object.assign(document.createElement('small'), { textContent: ` ${unit}` }));
+    $('#nat').textContent = `at km ${((log.m + dist) / 1000).toFixed(1)}`; // where the odometer will be, like a rally roadbook
     $('#nmsg').textContent = step.message;
-    $('#arrow').style.transform = `rotate(${turnAngle(step.maneuver)}deg)`;
+    $('#nshields').replaceChildren(...shields(step.roadNumbers));
+    $('#tulip').innerHTML = tulip(step.maneuver);
+    $('#then').hidden = !after;
+    if (after) {
+      $('#tdist').textContent = fmtDistance(after.routeOffsetInMeters - step.routeOffsetInMeters);
+      $('#tulip2').innerHTML = tulip(after.maneuver);
+      $('#tmsg').textContent = after.message;
+    }
     if (dist <= now && !t.spoken.has(k + 'now')) {
       t.spoken.add(k + 'now').add(k + 'soon');
       say(step.message);
@@ -404,19 +540,28 @@ function drive(c) {
         : `In ${spokenDistance(dist)}, ${step.message}`);
     }
   } else {
-    $('#ndist').textContent = 'Arrived';
+    $('#ndist').replaceChildren(Object.assign(document.createElement('small'), { textContent: 'Arrived' }));
+    $('#nat').textContent = '';
     $('#nmsg').textContent = dest.name;
-    $('#arrow').style.transform = '';
+    $('#nshields').replaceChildren();
+    $('#tulip').innerHTML = tulip('ARRIVE');
+    $('#then').hidden = true;
   }
+  if (left < 100) log.arrived = true;
 
   if (following) map.easeTo({
     center: [c.longitude, c.latitude],
     bearing: c.speed > 2 && Number.isFinite(c.heading) ? c.heading : map.getBearing(),
     pitch: 50,
     zoom: v > 20 ? 15 : 16.5,
-    padding: { top: 300, bottom: 0, left: 0, right: 0 }, // puts you low on the screen, road ahead visible
+    padding: camPadding(), // puts you low between the panels, road ahead visible
     duration: 900,
   });
+}
+
+function camPadding() {
+  const top = $('#rb').offsetHeight, bottom = card.offsetHeight, room = Math.max(0, innerHeight - top - bottom);
+  return { top: top + room * 0.55, bottom, left: 0, right: 0 };
 }
 
 // Dragging the map while driving stops the camera following you until you tap Re-centre.
@@ -432,15 +577,17 @@ $('#centre').onclick = () => {
 };
 
 $('#clear').onclick = () => {
-  if (log && log.m > 300) {
-    keep('trips', [{ to: log.to, date: log.start, km: log.m / 1000, min: (Date.now() - log.start) / 60000 }, ...load('trips')].slice(0, 100));
+  const done = log && log.m > 300 && { ...log, end: Date.now() };
+  if (done) {
+    keep('trips', [{ to: log.to, date: log.start, km: log.m / 1000, min: (done.end - log.start) / 60000,
+      top: Math.round(log.top), counties: [...log.counties] }, ...load('trips')].slice(0, 100));
   }
   log = dest = trip = null;
   stops = [];
   choices = [];
   driving = false;
   document.body.classList.remove('driving', 'free');
-  $('#next').hidden = $('#speedo').hidden = $('#offer').hidden = true;
+  $('#rb').hidden = $('#offer').hidden = true;
   speechSynthesis.cancel();
   clearInterval(timer);
   markers.forEach(m => m.remove());
@@ -451,7 +598,52 @@ $('#clear').onclick = () => {
   q.value = '';
   lock?.release();
   lock = null;
+  if (done) summary(done);
 };
+
+// End-of-trip summary.
+function summary(t) {
+  const stat = (label, value, cls = '') => {
+    const li = document.createElement('li');
+    li.className = 'stat';
+    li.append(label, Object.assign(document.createElement('b'), { textContent: value, className: `num ${cls}` }));
+    return li;
+  };
+  const hours = (t.end - t.start) / 3600e3, late = Math.round((t.end - t.eta) / 60000);
+  const odo = document.createElement('span');
+  odo.className = 'odo num';
+  setOdo(odo, t.m);
+  const top = document.createElement('li');
+  top.className = 'plain';
+  top.append(odo, ' ', Object.assign(document.createElement('small'), { textContent: 'km driven' }));
+  const counties = [...t.counties].map(c => t.fresh.has(c) ? `${c} (new)` : c).join(', ');
+  sheet(t.arrived ? `${t.to}, arrived` : `Trip towards ${t.to}`, [
+    top,
+    stat('Time on the road', fmtDuration(hours * 3600)),
+    stat('Average speed', `${Math.round(t.m / 1000 / hours)} km/h`),
+    t.top > 5 && stat('Top speed', `${Math.round(t.top)} km/h`),
+    t.altMax && stat('Highest point', `${t.altMax} m`),
+    t.arrived && stat('Against the first estimate', late > 0 ? `${late} min late` : late < 0 ? `${-late} min early` : 'On time', 'am'),
+    counties && stat('Counties', counties),
+  ].filter(Boolean));
+}
+
+// Romania's counties, the ones you've been to filled in.
+function countyMap(seen) {
+  const x = lon => ((lon - 20.2) * 69.6).toFixed(0), y = lat => ((48.3 - lat) * 100).toFixed(0);
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 670 470');
+  svg.setAttribute('class', 'ro');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `Counties visited: ${seen.join(', ') || 'none yet'}`);
+  for (const c of COUNTIES) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', c.rings.map(r => `M${r.map(([lo, la]) => `${x(lo)},${y(la)}`).join('L')}Z`).join(''));
+    if (seen.includes(c.name)) p.setAttribute('class', 'on');
+    svg.append(p);
+  }
+  return svg;
+}
 
 // --- Card buttons ---
 $('#save').onclick = () => {
@@ -502,11 +694,14 @@ $('#offline').onclick = async () => {
 
 // --- Menu ---
 function showTrips() {
-  const trips = load('trips');
-  sheet('Trips', trips.length ? trips.map(t => listItem(t.to, [
+  const trips = load('trips'), seen = Object.keys(seenCounties());
+  const head = document.createElement('li');
+  head.className = 'plain';
+  head.append(countyMap(seen), `${seen.length} of 42 counties, ${Math.round(trips.reduce((s, t) => s + t.km, 0))} km driven with Drum`);
+  sheet('Trips', [head, ...(trips.length ? trips.map(t => listItem(t.to, [
     new Date(t.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
     `${t.km.toFixed(1)} km`, fmtDuration(t.min * 60), `${Math.round(t.km / (t.min / 60))} km/h average`,
-  ].join(', '))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')]);
+  ].join(', '))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')])]);
 }
 $('#menu').onclick = () => sheet('Drum', [
   listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),
