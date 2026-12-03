@@ -278,12 +278,10 @@ function offer(route, saves) {
   const o = $('#offer');
   o.querySelector('span').textContent = `Faster route found: saves ${fmtDuration(saves)}`;
   o.hidden = false;
-  say('Faster route available', true);
   $('#take').onclick = () => {
     o.hidden = true;
     choices = [route];
     pick(0, false);
-    say('Switched to the faster route');
   };
   $('#skip').onclick = () => (o.hidden = true);
   setTimeout(() => (o.hidden = true), 30000);
@@ -302,12 +300,12 @@ muteBtn.onclick = () => {
   if (localStorage.muted) speechSynthesis.cancel();
 };
 
-// queue: wait for the current sentence instead of cutting it off (for warnings, not turns)
-function say(text, queue = false) {
+// The voice only gives directions; everything else is on screen.
+function say(text, silent = false) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-GB';
-  u.volume = localStorage.muted ? 0 : 1; // still speak silently when muted, so iPhone keeps speech unlocked
-  if (!queue) speechSynthesis.cancel();
+  u.volume = silent || localStorage.muted ? 0 : 1; // silent speech still keeps iPhone's speech unlocked
+  speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
 
@@ -316,17 +314,14 @@ $('#go').onclick = () => {
   document.body.classList.add('driving');
   document.body.classList.remove('free');
   $('#next').hidden = $('#speedo').hidden = false;
-  // iPhone only allows speech after a tap, this first sentence unlocks it
-  say(trip.passes.length
-    ? `Starting route. Warning: ${trip.passes.map(p => p.name).join(' and ')} is usually closed at this time of year`
-    : 'Starting route');
+  say('Starting route', true); // iPhone only allows speech after a tap: this silent sentence unlocks it
   log = { start: Date.now(), m: 0, last: null, to: dest.name };
   unfollow();
   if (Date.now() - trip.at > 120000) refresh().catch(() => {}); // route was planned a while ago: fresh traffic
   if (here) drive(here);
 };
 
-let rerouted = 0, warnedSpeed = 0;
+let rerouted = 0;
 function drive(c) {
   const t = trip;
   const at = locate(t.points, t.cum, c, t.i);
@@ -336,7 +331,6 @@ function drive(c) {
   if (at.offBy > Math.max(50, c.accuracy)) {
     if (++t.off >= 3 && Date.now() - rerouted > 20000) {
       rerouted = Date.now();
-      say('Rerouting');
       plan(false).catch(() => {}); // no signal: tried again 20 s later
     }
   } else t.off = 0;
@@ -357,21 +351,6 @@ function drive(c) {
   $('#limit').textContent = limit ?? '';
   $('#speed').textContent = kmh == null ? '–' : `${kmh} km/h`;
   $('#speedo').classList.toggle('over', !!over);
-  if (over && Date.now() - warnedSpeed > 60000) {
-    warnedSpeed = Date.now();
-    say(`Speed limit ${limit}`, true);
-  }
-
-  // Incidents ahead: warned once, about a minute before.
-  for (const x of t.traffic.filter(notable)) {
-    const p = t.points[x.startPointIndex], dist = t.cum[x.startPointIndex] - at.along;
-    const key = `incident ${p.latitude},${p.longitude}`;
-    if (dist > 0 && dist <= Math.max(1000, v * 60) && !t.spoken.has(key)) {
-      t.spoken.add(key);
-      const delay = x.delayInSeconds >= 60 ? `, ${Math.round(x.delayInSeconds / 60)} minutes delay` : '';
-      say(`${incidentText(x)} in ${spokenDistance(dist)}${delay}`, true);
-    }
-  }
 
   // Turn-by-turn.
   const step = t.steps.find(x => x.routeOffsetInMeters > at.along);
