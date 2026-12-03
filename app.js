@@ -12,6 +12,10 @@ const $ = s => document.querySelector(s);
 const q = $('#q'), results = $('#results'), card = $('#card');
 const load = k => JSON.parse(localStorage[k] || '[]');
 const keep = (k, v) => (localStorage[k] = JSON.stringify(v));
+// Error log: uncaught errors are kept (the last 20) and go into the "Send last drive" file.
+const logError = msg => keep('errors', [[Date.now(), String(msg).slice(0, 300)], ...load('errors')].slice(0, 20));
+addEventListener('error', e => logError(`${e.message} (${e.filename?.split('/').pop()}:${e.lineno})`));
+addEventListener('unhandledrejection', e => logError(e.reason?.stack ?? e.reason));
 const seenCounties = () => JSON.parse(localStorage.counties || '{}'); // county -> first visit time
 let TOWNS = [], COUNTIES = [], CAMERAS = [];
 fetch('data/towns.json').then(r => r.json()).then(t => (TOWNS = t)).catch(() => {});
@@ -73,10 +77,11 @@ function onFix(p) {
   const c = p.coords, now = Date.now();
   if (!here) setTimeout(checkNight); // first position: day or night where you are
   here = c;
+  lastFix = performance.now();
   rec?.fixes.push([now, +c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(c.accuracy), c.speed == null ? null : +c.speed.toFixed(1), c.heading == null ? null : Math.round(c.heading)]);
   if (log && c.accuracy < 30 && (c.speed ?? 1) > 1) { // trip log: count only real movement, not GPS jitter
     if (log.last) log.m += distance(log.last, c);
-    log.last = c;
+    log.last = { latitude: c.latitude, longitude: c.longitude }; // plain copy: the log is saved as JSON
     log.top = Math.max(log.top, (c.speed ?? 0) * 3.6);
   }
   if (log) {
@@ -86,7 +91,26 @@ function onFix(p) {
   }
   if (c.accuracy < 200 && now - countyCheck > 20000) { countyCheck = now; visitCounty(c); }
   if (driving && trip) drive(c);
+  if (log && now - saveDrive.t > 10000) saveDrive();
 }
+
+// No position for 12 s while driving (tunnel, weak GPS): say so instead of showing frozen numbers as current.
+let lastFix = 0; // performance.now(), which the debug clock doesn't speed up
+setInterval(() => {
+  const lost = driving && performance.now() - lastFix > 12000;
+  if (lost === $('#lgps').classList.contains('on')) return;
+  $('#lgps').classList.toggle('on', lost);
+  if (lost) { $('#speed').textContent = '–'; setDial(null, null, false); }
+  fitLamps();
+}, 2000);
+
+// A drive in progress survives Safari reloading the page, which it does to tabs left in the background.
+function saveDrive() {
+  saveDrive.t = Date.now();
+  if (log && !sim) keep('active', { at: Date.now(), dest, stops, log: { ...log, counties: [...log.counties], fresh: [...log.fresh] } });
+}
+saveDrive.t = 0;
+const revive = l => ({ ...l, counties: new Set(l.counties), fresh: new Set(l.fresh) });
 
 // Nearest town within 15 km, for naming time-card stages.
 function nearestTown(c) {
@@ -126,8 +150,13 @@ function askKey() {
 async function api(path, body) {
   if (!localStorage.tomtomKey) askKey();
   if (!localStorage.tomtomKey) throw new Error('Add your TomTom key: Menu, then TomTom key');
-  const res = await fetch(`https://api.tomtom.com/${path}&key=${encodeURIComponent(localStorage.tomtomKey)}`,
-    body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let res;
+  try {
+    res = await fetch(`https://api.tomtom.com/${path}&key=${encodeURIComponent(localStorage.tomtomKey)}`, { signal: AbortSignal.timeout(15000),
+      ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+  } catch (e) {
+    throw new Error(e.name === 'TimeoutError' ? 'TomTom took too long to answer, check your signal' : 'Can’t reach TomTom, check your signal');
+  }
   if (res.status === 401 || res.status === 403) throw new Error('TomTom rejected the key. Change it in Menu, then TomTom key');
   if (!res.ok) throw new Error(`TomTom error ${res.status}`);
   return res.json();
@@ -405,7 +434,7 @@ function showDest(left, arrive) {
 async function elevation(t) {
   const s = sampleAlong(t.points, t.cum, 100);
   try {
-    const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${s.map(p => p.latitude.toFixed(4))}&longitude=${s.map(p => p.longitude.toFixed(4))}`);
+    const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${s.map(p => p.latitude.toFixed(4))}&longitude=${s.map(p => p.longitude.toFixed(4))}`, { signal: AbortSignal.timeout(15000) });
     const e = (await res.json()).elevation;
     if (trip === t && Array.isArray(e)) { t.alt = e; drawAlt(); }
   } catch {}
@@ -416,7 +445,7 @@ const wxText = w => `${WX[w.kind]} ${w.town ? `near ${w.town} ` : ''}around ${ne
 async function weather(t) {
   const s = sampleAlong(t.points, t.cum, Math.min(20, Math.max(2, Math.ceil(t.total / 25000)))); // about every 25 km
   try {
-    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.map(p => p.latitude.toFixed(3))}&longitude=${s.map(p => p.longitude.toFixed(3))}&hourly=temperature_2m,weather_code,visibility&forecast_days=2&timezone=GMT`);
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.map(p => p.latitude.toFixed(3))}&longitude=${s.map(p => p.longitude.toFixed(3))}&hourly=temperature_2m,weather_code,visibility&forecast_days=2&timezone=GMT`, { signal: AbortSignal.timeout(15000) });
     const all = [(await res.json())].flat();
     if (trip !== t || all.length !== s.length || !all[0]?.hourly) return;
     const samples = all.map((f, k) => {
@@ -534,25 +563,27 @@ function say(text, silent = false) {
   speechSynthesis.speak(u);
 }
 
-$('#go').onclick = () => {
+$('#go').onclick = () => startDrive();
+function startDrive(old) {
   driving = following = true;
   document.body.classList.add('driving');
   document.body.classList.remove('free');
   $('#rb').hidden = false;
   say('Starting route', true); // iPhone only allows speech after a tap: this silent sentence unlocks it
-  log = { start: Date.now(), m: 0, last: null, to: dest.name, top: 0, since: Date.now(), stillSince: null,
+  log = old ? revive(old) : { start: Date.now(), m: 0, last: null, to: dest.name, top: 0, since: Date.now(), stillSince: null,
     eta: Date.now() + trip.time * 1000, counties: new Set(), fresh: new Set(), arrived: false,
     stages: [], stage: { from: (here && nearestTown(here)) || 'Start', m: 0, t: Date.now() } };
   rec = localStorage.rec ? { app: 'Drum', started: Date.now(), dest, stops: [...stops], fixes: [], routes: choices.map(c => [Date.now(), 'chosen', { routes: [c] }]).slice(chosen, chosen + 1) } : null;
   if (rec) recTimer = setInterval(saveRec, 60000);
   $('#odo').replaceChildren();
-  setOdo($('#odo'), 0);
+  setOdo($('#odo'), log.m);
   if (here) visitCounty(here);
   if (choices.length > 1) { choices = [choices[chosen]]; pick(0, false); } // drop the grey alternatives
   unfollow();
   if (Date.now() - trip.at > 120000) refresh().catch(() => {}); // route was planned a while ago: fresh traffic
   if (here) drive(here);
-};
+  saveDrive();
+}
 
 let rerouted = 0;
 function drive(c) {
@@ -715,12 +746,12 @@ $('#centre').onclick = () => {
   if (here) drive(here);
 };
 
-$('#clear').onclick = () => {
+$('#clear').onclick = () => endDrive();
+function endDrive(end = Date.now()) {
   let done = null;
   popup?.remove();
   if (log && log.m > 300) {
-    endStage(log.arrived ? log.to : (here && nearestTown(here)) || 'End');
-    const end = Date.now();
+    endStage(log.arrived ? log.to : (here && nearestTown(here)) || 'End', end);
     done = { to: log.to, date: log.start, end, km: log.m / 1000, min: (end - log.start) / 60000, top: Math.round(log.top),
       counties: [...log.counties], fresh: [...log.fresh], stages: log.stages, arrived: log.arrived, eta: log.eta, altMax: log.altMax,
       cost: tripCost(log.m) };
@@ -743,8 +774,9 @@ $('#clear').onclick = () => {
   q.value = '';
   lock?.release();
   lock = null;
+  delete localStorage.active;
   if (done) summary(done);
-};
+}
 
 // End-of-trip summary as a rally time card on paper. Also opens from Trips.
 function summary(t) {
@@ -818,7 +850,7 @@ $('#save').onclick = () => {
 // shortcut: undocumented backend of its own map, if it changes this breaks; it searches 5 km around a point at most.
 const PETROL = 11, LPG = 31; // its catalogue ids: Benzină standard, GPL
 async function gasAround(p, product) {
-  const res = await fetch(`https://monitorulpreturilor.info/pmonsvc/Gas/GetGasItemsByLatLon?lat=${p.latitude}&lon=${p.longitude}&buffer=5000&CSVGasCatalogProductIds=${product}&OrderBy=dist`);
+  const res = await fetch(`https://monitorulpreturilor.info/pmonsvc/Gas/GetGasItemsByLatLon?lat=${p.latitude}&lon=${p.longitude}&buffer=5000&CSVGasCatalogProductIds=${product}&OrderBy=dist`, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`Fuel prices: error ${res.status}`);
   const xml = new DOMParser().parseFromString(await res.text(), 'text/xml');
   const kid = (el, ...path) => path.reduce((e, n) => e && [...e.children].find(c => c.localName === n), el)?.textContent?.trim();
@@ -903,7 +935,7 @@ const carText = () => (car().lpg ? `LPG ${car().lpg} L, petrol ${car().petrol ??
 let rec = null, recTimer = null;
 async function saveRec() {
   if (!rec) return;
-  const body = JSON.stringify(rec); // now: End clears rec while we wait for the cache
+  const body = JSON.stringify({ ...rec, errors: load('errors') }); // now: End clears rec while we wait for the cache
   try { await (await caches.open('drum-rec')).put('last-drive.json', new Response(body, { headers: { 'Content-Type': 'application/json' } })); } catch {}
 }
 let recFile = null; // loaded when the menu opens: iPhone only allows sharing right after a tap, with no waiting in between
@@ -913,9 +945,35 @@ async function loadRec() {
 }
 function sendRec() {
   if (!recFile) return toast('No drive recorded yet');
-  if (navigator.canShare?.({ files: [recFile] })) return navigator.share({ files: [recFile] }).catch(() => {});
-  Object.assign(document.createElement('a'), { href: URL.createObjectURL(recFile), download: recFile.name }).click();
+  shareFile(recFile).catch(() => {});
 }
+// The share sheet (save to Files, AirDrop, mail), or a download on a computer.
+function shareFile(file) {
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] });
+  Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }).click();
+  return Promise.resolve();
+}
+
+// Backup: Safari deletes a website's saved data after 7 days without a visit, so everything can go to a file and back.
+function backup() {
+  const data = Object.fromEntries(Object.entries(localStorage).filter(([k]) => k !== 'active'));
+  const file = new File([JSON.stringify({ app: 'Drum', at: Date.now(), data })], `drum-backup-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+  shareFile(file).then(() => { localStorage.backupAt = Date.now(); toast('Backed up'); }, () => {});
+}
+function restore() {
+  const pick = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
+  pick.onchange = async () => {
+    let b = null;
+    try { b = JSON.parse(await pick.files[0].text()); } catch {}
+    if (b?.app !== 'Drum' || !b.data || typeof b.data !== 'object') return toast('That file isn’t a Drum backup');
+    if (!confirm(`Replace the trips and settings on this phone with the backup from ${new Date(b.at).toLocaleDateString()}?`)) return;
+    localStorage.clear();
+    for (const [k, v] of Object.entries(b.data)) if (typeof v === 'string') localStorage[k] = v;
+    location.reload();
+  };
+  pick.click();
+}
+const backupText = () => (localStorage.backupAt ? `Last one ${new Date(+localStorage.backupAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : 'Saves trips and settings to a file');
 $('#menu').onclick = () => (loadRec(), sheet('Drum', [
   listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),
   listItem([icon('car', 'lead'), 'Car'], carText(), setCar),
@@ -924,6 +982,8 @@ $('#menu').onclick = () => (loadRec(), sheet('Drum', [
     $('#menu').onclick();
   }),
   listItem([icon('share', 'lead'), 'Send last drive'], 'As a file, to replay on a computer', sendRec),
+  listItem([icon('share', 'lead'), 'Back up'], backupText(), backup),
+  listItem([icon('download', 'lead'), 'Restore a backup'], 'Replaces what’s on this phone', restore),
   listItem([icon('sim', 'lead'), 'Debug'], sim ? 'Pretending: GPS is simulated' : 'Pretend position and drives', showDebug),
   listItem([icon('key', 'lead'), 'TomTom key'], localStorage.tomtomKey ? 'Added' : 'Not added yet', () => { $('#sheet').close(); askKey(); }),
 ]));
@@ -971,6 +1031,7 @@ function simTick() {
 }
 $('#debug').onclick = () => showDebug(); // the menu is hidden while driving
 function showDebug() {
+  const errs = load('errors');
   sheet('Debug', [
     listItem([icon('recenter', 'lead'), sim ? 'Move me to the map centre' : 'Pretend I’m at the map centre'],
       'Real GPS is ignored until you go back to it', () => { simOn(map.getCenter()); $('#sheet').close(); toast('You’re at the map centre now'); }),
@@ -980,6 +1041,8 @@ function showDebug() {
       listItem([icon('alert', 'lead'), 'Take a wrong turn'], 'While driving: leaves the route to test rerouting', () => { sim.wrong = 8; sim.pos.heading = (sim.pos.heading + 90) % 360; $('#sheet').close(); }),
       listItem([icon('close', 'lead'), 'Back to real GPS'], 'Stops pretending', () => { simOff(); $('#sheet').close(); toast('Using real GPS again'); }),
     ] : []),
+    listItem([icon('alert', 'lead'), 'Error log'], errs.length ? `${errs.length} saved, last: ${errs[0][1]}` : 'No errors so far',
+      errs.length ? () => sheet('Error log', errs.map(([t, m]) => listItem(m, new Date(t).toLocaleString()))) : null),
   ]);
 }
 
@@ -994,8 +1057,33 @@ document.addEventListener('visibilitychange', () => {
 // Home-screen apps have no reload button: reopening the app with no route open loads the newest version.
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) hiddenAt = Date.now();
+  if (document.hidden) { hiddenAt = Date.now(); saveDrive(); }
   else if (!dest && Date.now() - hiddenAt > 60000) location.reload();
 });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+// On opening: a drive Safari interrupted (in the last 6 hours), else a backup reminder every week once you have trips.
+let active = null;
+try { active = JSON.parse(localStorage.active || 'null'); } catch {} // damaged: just don't offer it
+if (active && Date.now() - active.at < 6 * 3600e3) {
+  sheet('Drive in progress', [
+    listItem([icon('car', 'lead'), `Continue to ${active.dest.name}`], `${(active.log.m / 1000).toFixed(1)} km driven so far`, async () => {
+      $('#sheet').close();
+      dest = active.dest;
+      stops = active.stops;
+      q.value = dest.name;
+      await start();
+      if (trip) startDrive(active.log);
+    }),
+    listItem([icon('close', 'lead'), 'End it'], 'Keeps the trip so far and shows its time card', () => {
+      $('#sheet').close();
+      dest = active.dest;
+      log = revive(active.log);
+      endDrive(active.at);
+    }),
+  ]);
+} else if (load('trips').length && Date.now() - (+localStorage.backupAt || 0) > 14 * 864e5 && Date.now() - (+localStorage.nagAt || 0) > 7 * 864e5) {
+  localStorage.nagAt = Date.now();
+  setTimeout(() => toast('Back up your trips: Menu, then Back up'), 3000);
+}

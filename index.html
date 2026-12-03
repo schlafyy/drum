@@ -7,10 +7,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1A2433">
 <title>Drum</title>
+<!-- Allow-list: code only from this app; data only to the services it uses -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.tomtom.com https://api.open-meteo.com https://monitorulpreturilor.info https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="vendor/maplibre-gl.css"><!-- MapLibre GL 5.24.1 and the font, kept here: no outside code, and no outage if a CDN is down -->
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
 <style>
   /* Dashboard: instrument-cluster panels, amber backlit numbers. Panels stay dark day and night. */
   :root {
@@ -243,6 +245,7 @@
   <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M8 7.5l4-4 4 4M6 11.5H5v9h14v-9h-1"/></symbol>
   <symbol id="i-sim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l5.5-3.5z"/></symbol>
+  <symbol id="i-nogps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M4.5 4.5l15 15"/></symbol>
   <symbol id="i-closed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/></symbol>
 </svg>
 <div id="map"></div>
@@ -267,6 +270,7 @@
       <div><span id="odo" class="odo num"></span> <small>km driven</small></div>
       <div id="avg"><b class="num"></b> <small>km/h average</small></div>
       <div id="lamps">
+        <span id="lgps" class="lamp" data-d="-1" title="No GPS signal"><svg class="i" aria-hidden="true"><use href="#i-nogps"/></svg><span>No GPS</span></span>
         <button id="linc" class="lamp" aria-label="Traffic ahead"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><span></span></button>
         <button id="lcam" class="lamp" aria-label="Speed camera ahead"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg><span></span></button>
         <button id="lwx" class="lamp" aria-label="Weather ahead"><svg class="i" aria-hidden="true"><use href="#i-rain"/></svg><span></span></button>
@@ -309,7 +313,7 @@
 <div id="offer" class="panel" hidden><span></span><div><button id="take">Switch</button><button id="skip">Keep my route</button></div></div>
 <div id="toast" class="panel" hidden></div>
 <dialog id="sheet" class="panel"><h3></h3><ul></ul><form method="dialog"><button>Close</button></form></dialog>
-<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
