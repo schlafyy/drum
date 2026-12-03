@@ -506,13 +506,13 @@ function setOdo(el, m) {
     if (d === cur) return;
     if (pos >= 10) { // back to the first round without animating, then roll on
       s.style.transition = 'none';
-      s.style.transform = `translateY(${-cur * 34}px)`;
+      s.style.transform = `translateY(${-cur * 5}%)`; // 20 digits in the strip: 5% each, whatever the wheel size
       s.offsetHeight;
       s.style.transition = '';
     }
     const to = d > cur ? d : 10 + d;
     s.dataset.p = to;
-    s.style.transform = `translateY(${-to * 34}px)`;
+    s.style.transform = `translateY(${-to * 5}%)`;
   });
   el.setAttribute('aria-label', `${(m / 1000).toFixed(1)} km`);
 }
@@ -717,13 +717,15 @@ function drive(c) {
   });
 }
 
-// Too many lamps for the row: the altitude goes first, then the farthest lamps keep only their icon.
+// Too many lamps for the row: the altitude goes first, then the average, then the farthest lamps keep only their icon.
 function fitLamps() {
   const row = $('#lamps'), lamps = [...row.querySelectorAll('.lamp.on')].sort((a, b) => (+a.dataset.d || 0) - (+b.dataset.d || 0));
-  row.classList.remove('tight');
+  row.classList.remove('tight', 'tighter');
   lamps.forEach(l => l.classList.remove('short'));
-  if (row.scrollWidth <= row.clientWidth) return;
-  row.classList.add('tight');
+  for (const level of ['tight', 'tighter']) {
+    if (row.scrollWidth <= row.clientWidth) return;
+    row.classList.add(level);
+  }
   for (const l of lamps.slice(1).reverse()) {
     if (row.scrollWidth <= row.clientWidth) break;
     l.classList.add('short');

@@ -28,7 +28,7 @@ typography:
     fontFeature: "tnum"
   speed:
     fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
-    fontSize: "38px"
+    fontSize: "32px"
     fontWeight: 700
     lineHeight: 1
     fontFeature: "tnum"
@@ -40,12 +40,16 @@ typography:
     fontFeature: "tnum"
   trip:
     fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
-    fontSize: "28px"
+    fontSize: "22px"
     fontWeight: 700
     fontFeature: "tnum"
-  wheel:
+  card-title:
     fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
     fontSize: "26px"
+    fontWeight: 700
+  wheel:
+    fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
+    fontSize: "21px"
     fontWeight: 700
     fontFeature: "tnum"
   sign:
@@ -142,8 +146,8 @@ components:
     textColor: "{colors.dial-white}"
     typography: "{typography.wheel}"
     rounded: "{rounded.wheel}"
-    width: "22px"
-    height: "34px"
+    width: "18px"
+    height: "28px"
   lamp-lit:
     backgroundColor: "{colors.gauge-black}"
     textColor: "{colors.backlight-amber}"
@@ -213,10 +217,11 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 
 ### Hierarchy
 - **Turn** (700, 40px, tabular): the distance to the next turn, with its unit at 22px. The largest thing on screen while driving.
-- **Speed** (700, 38px, tabular): your speed inside the dial.
+- **Speed** (700, 32px, tabular): your speed inside the dial.
 - **Gauge** (700, 34px, tabular): the three route-preview gauges (time left, arrival, km to go).
-- **Trip** (700, 28px, tabular): average speed.
-- **Wheel** (700, 26px, tabular): odometer digits.
+- **Trip** (700, 22px, tabular): the altitude and average speed beside the lamps, with Label Grey units ("m", "km/h avg").
+- **Card Title** (700, 26px): "Time card" at the top of the trip summary.
+- **Wheel** (700, 21px, tabular): odometer digits.
 - **Sign** (700, 22px, tabular): destination km, summary values, sheet titles.
 - **Town** (600, 20px): the destination name while driving.
 - **Instruction** (500, 19px, 1.2): the turn message, the search field, keys.
@@ -233,7 +238,7 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 Phone-only, portrait, built around a mounted iPhone (tested at 390×844 and 375×667).
 
 - **Planning:** search and menu float at the top. The binnacle at the bottom holds the gauges, the facts line (traffic delay, slowdowns, stops, LPG cost, the weather at arrival, and the first bad weather on the way in amber), pass warnings, the altitude profile, route chips and the keys.
-- **Driving:** the roadbook is docked to the top edge with this turn only. The binnacle is docked to the bottom with, in order: the dial and trip computer (odometer, average, lamps and the current altitude as a number); the destination line; the keys.
+- **Driving:** the roadbook is docked to the top edge with this turn only. The binnacle is docked to the bottom with, in order: the dial and trip computer (the odometer on top; below it the lamps, then the altitude and the average speed as numbers); the destination line; the keys.
 - The camera puts you just over halfway down the gap between the two panels, so you can see the road ahead. Map controls sit just above the binnacle (`--card-h`).
 - Inside panels the spacing runs 4 / 8 / 12 / 16px.
 
@@ -269,7 +274,7 @@ A rally roadbook docked at the top: a grid of cells split by Bezel lines.
 - **Tulip:** you enter from the dot at the bottom and leave along the arrow. Turns show the road you leave as a faint stub, roundabouts a ring, U-turns a hook, arrival an amber ring.
 
 ### Speed dial (signature)
-A 140px arc from 0 to 140 km/h on a Bezel track. The arc fills amber up to your speed, with a red tick at the limit and the real limit sign at the top right. More than 5 km/h over the limit, the arc and number turn Alarm Red. Nothing is spoken.
+A 124px-wide arc from 0 to 140 km/h on a Bezel track. The arc fills amber up to your speed, with a red tick at the limit and the real limit sign at the top right. More than 5 km/h over the limit, the arc and number turn Alarm Red. Nothing is spoken.
 
 ### Odometer
 Five wheels in a Gauge Black recess: four km digits on black wheels, then the tenths on a silver wheel. Wheels roll forward when a digit changes (0.5s ease-out; off under reduced motion). The same odometer opens the trip summary.
@@ -281,7 +286,7 @@ Invisible until lit, like a car's warning lights; each shows an icon and a dista
 - **Speed camera:** within 1.5 km of a fixed camera on the route (OpenStreetMap data); the voice says "Speed camera" once.
 - **Weather:** rain, snow, fog or thunderstorm icon when the forecast for the road you'll reach within ~30 minutes is bad.
 - **Break:** a cup with the driving time ("2:05") after 2 hours without a 10-minute stop.
-When the row is too narrow, the altitude goes first, then the farthest lamps keep only their icon.
+When the row is too narrow, the altitude goes first, then the average speed, then the farthest lamps keep only their icon.
 
 ### Altitude profile
 On the route preview: a filled Label Grey silhouette of the route's height with the highest point beside it, hidden on routes with less than 100 m of climb. While driving the silhouette is gone, to give the map room; the current altitude (read from the same profile) sits after the lamps as a mountain icon and a plain number, "427 m".
