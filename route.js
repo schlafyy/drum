@@ -268,3 +268,9 @@ export function dialSegments(limit) {
   const gap = .012; // the dark gaps between segments are the scale marks
   return edges.slice(0, -1).map((a, k) => ({ from: a, past: !!limit && a >= limit, d: `M${pt(f(a) + gap)} A60 60 0 0 1 ${pt(f(edges[k + 1]) - gap)}` }));
 }
+
+// Compass bearing from a to b, in degrees (0 = north, 90 = east).
+export const bearing = (a, b) => {
+  const r = Math.PI / 180;
+  return (Math.atan2((b.longitude - a.longitude) * Math.cos(a.latitude * r), b.latitude - a.latitude) / r + 360) % 360;
+};

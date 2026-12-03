@@ -2,7 +2,7 @@ import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
   sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
-  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments,
+  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments, bearing,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -718,15 +718,61 @@ function drive(c) {
   }
   if (left < 100) log.arrived = true;
 
-  if (following && document.querySelector('.maplibregl-ctrl-geolocate-active')) map.jumpTo({ center: map.getCenter() }); // ends the locate button's follow mode
-  if (following) map.easeTo({
-    center: [c.longitude, c.latitude],
-    bearing: c.speed > 2 && Number.isFinite(c.heading) ? c.heading : map.getBearing(),
-    pitch: 50,
-    zoom: v > 20 ? 15 : 16.5,
-    padding: camPadding(), // puts you low between the panels, road ahead visible
-    duration: 900,
-  });
+  glideFix(c, at, v);
+}
+
+// --- Smooth follow, like Google Maps: no satellite needed, just two tricks with the GPS fixes we already get ---
+// 1. On the route, each fix is placed onto the route line, so the car stays on the road instead of GPS wobble.
+// 2. Between fixes (about one a second) the car keeps moving along the route at its current speed, every frame,
+//    and eases into the next fix's correction. The map turns with the road ahead, not the jittery GPS compass.
+// Off the route (a wrong turn), it glides to the raw GPS position instead.
+let glide = null, glideRaf = 0; // one animation loop at a time
+// A finger on the map pauses the camera: moving it every frame would cancel the drag or pinch in progress.
+let touching = false;
+for (const t of ['touchstart', 'mousedown']) map.getCanvasContainer().addEventListener(t, () => (touching = true), { passive: true });
+for (const t of ['touchend', 'touchcancel', 'mouseup']) addEventListener(t, e => (touching = !!e.touches?.length), { passive: true });
+const arrow = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'arrow',
+  innerHTML: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 28 16 22 5 28Z"/></svg>' }), rotationAlignment: 'map', pitchAlignment: 'map' });
+function glideFix(c, at, v) {
+  const now = performance.now(), g = glide;
+  const on = at.offBy < Math.max(35, c.accuracy ?? 0);
+  if (!g || g.trip !== trip) { // first fix, or a new route (its distances start again from 0)
+    glide = { trip, last: at.along, shown: at.along, speed: g?.speed ?? (c.speed || 0), t: now, frame: now, bearing: map.getBearing(), zoom: map.getZoom(),
+      lat: c.latitude, lon: c.longitude, on, raw: c, v, pad: camPadding() };
+    glideRaf ||= requestAnimationFrame(glideFrame);
+    return;
+  }
+  const dt = (now - g.t) / 1000;
+  // speed along the route from the last two fixes (also right for the simulator's sped-up fixes); stopped means stopped
+  if (dt > .2) g.speed = c.speed != null && c.speed < .5 ? 0 : .5 * g.speed + .5 * Math.max(0, (at.along - g.last) / dt);
+  Object.assign(g, { last: at.along, t: now, on, raw: c, v, pad: camPadding() });
+}
+function glideFrame(now) {
+  const g = glide;
+  if (!driving) { glide = null; glideRaf = 0; arrow.remove(); return; }
+  if (g.trip !== trip) { glideRaf = requestAnimationFrame(glideFrame); return; } // a new route: wait for its first fix
+  const k = s => 1 - Math.exp(-(now - g.frame) / 1000 / s); // smoothing over about s seconds
+  const end = trip.cum.at(-1);
+  // where the car should be by now: the last fix plus its speed, at most 1.5 s ahead (GPS lost: it stops, doesn't drive on)
+  const target = Math.min(end, g.last + g.speed * Math.min((now - g.t) / 1000, 1.5));
+  g.shown += (target - g.shown) * k(.25);
+  let heading;
+  if (g.on) {
+    const p = pointAt(trip.points, trip.cum, g.shown), ahead = pointAt(trip.points, trip.cum, Math.min(end, g.shown + 30));
+    g.lat = p.latitude; g.lon = p.longitude;
+    heading = g.shown < end - 1 ? bearing(p, ahead) : g.bearing; // the road 30 m ahead: turns start smoothly
+  } else {
+    g.lat += (g.raw.latitude - g.lat) * k(.4); g.lon += (g.raw.longitude - g.lon) * k(.4);
+    heading = g.raw.speed > 2 && Number.isFinite(g.raw.heading) ? g.raw.heading : g.bearing;
+  }
+  g.bearing += (((heading - g.bearing + 540) % 360) - 180) * k(.35);
+  g.zoom += ((g.v > 20 ? 15 : 16.5) - g.zoom) * k(1);
+  g.frame = now;
+  arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing);
+  if (!arrow.getElement().isConnected) arrow.addTo(map);
+  // jumpTo every frame also ends the locate button's own follow mode, which would pull the camera to the raw GPS
+  if (following && !touching) map.jumpTo({ center: [g.lon, g.lat], bearing: g.bearing, pitch: 50, zoom: g.zoom, padding: g.pad });
+  glideRaf = requestAnimationFrame(glideFrame);
 }
 
 // Too many lamps for the row: the farthest lamps keep only their icon.
@@ -751,9 +797,8 @@ map.on('dragstart', () => {
   document.body.classList.add('free');
 });
 $('#centre').onclick = () => {
-  following = true;
+  following = true; // the glide loop brings the camera back on the next frame
   document.body.classList.remove('free');
-  if (here) drive(here);
 };
 
 $('#clear').onclick = () => endDrive();

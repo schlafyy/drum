@@ -198,3 +198,12 @@ test('speed dial segments', () => {
   assert.equal(dialSegments(null).length, 7);
   assert.ok(dialSegments(130).every(x => !x.d.includes('NaN')));
 });
+
+import { bearing } from './route.js';
+test('bearing between two points', () => {
+  const a = { latitude: 46, longitude: 23.6 };
+  assert.equal(Math.round(bearing(a, { latitude: 46, longitude: 23.61 })), 90);
+  assert.equal(Math.round(bearing(a, { latitude: 46.01, longitude: 23.6 })), 0);
+  assert.equal(Math.round(bearing(a, { latitude: 45.99, longitude: 23.6 })), 180);
+  assert.equal(Math.round(bearing(a, { latitude: 46, longitude: 23.59 })), 270);
+});

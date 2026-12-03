@@ -279,6 +279,9 @@ A 124px-wide arc of segments that light up like an LED bar, with the real limit 
 ### Odometer
 Five wheels in a Gauge Black recess: four km digits on black wheels, then the tenths on a silver wheel. Wheels roll forward when a digit changes (0.5s ease-out; off under reduced motion). The same odometer opens the trip summary.
 
+### Car arrow and smooth follow
+While driving, you are a 40px Dial White arrow with a Cluster outline, lying flat on the map and pointing along the road (the GPS dot is hidden). It glides every frame like Google Maps: each GPS fix is placed onto the route line, and between fixes the arrow keeps moving along the route at its speed (at most 1.5 s past the last fix), easing into the next fix. The camera turns with the road 30 m ahead, not the GPS compass, so turns start smoothly. Off the route it glides to the raw GPS position. A finger on the map pauses the camera; a drag stops it following until Re-centre.
+
 ### Tell-tale lamps
 Invisible until lit, like a car's warning lights; each shows an icon and a distance, and a tap says more.
 - **No GPS:** a crossed-out target and "No GPS" after 12 s without a position while driving; the speed shows "–". Always first, so it keeps its words.
