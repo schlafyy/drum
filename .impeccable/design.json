@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T00:57:24.781932+00:00",
+  "title": "Design System: Drum",
+  "extensions": {
+    "colorMeta": {
+      "cluster": {
+        "role": "neutral",
+        "displayName": "Cluster",
+        "canonical": "#1A2433",
+        "tonalRamp": [
+          "#080B0F",
+          "#0D121A",
+          "#121924",
+          "#17202E",
+          "#3C4552",
+          "#767C85",
+          "#AFB2B8",
+          "#DDDEE0"
+        ]
+      },
+      "bezel": {
+        "role": "neutral",
+        "displayName": "Bezel",
+        "canonical": "#2C3A4F",
+        "tonalRamp": [
+          "#0D1118",
+          "#161D28",
+          "#1F2937",
+          "#283447",
+          "#4C5869",
+          "#808995",
+          "#B5BAC1",
+          "#DFE1E5"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "#223044",
+        "tonalRamp": [
+          "#0A0E14",
+          "#111822",
+          "#182230",
+          "#1F2B3D",
+          "#434F60",
+          "#7A838F",
+          "#B2B7BE",
+          "#DEE0E3"
+        ]
+      },
+      "backlight-amber": {
+        "role": "primary",
+        "displayName": "Backlight Amber",
+        "canonical": "#FFB020",
+        "tonalRamp": [
+          "#4D350A",
+          "#805810",
+          "#B27B16",
+          "#E69E1D",
+          "#FFBC41",
+          "#FFD079",
+          "#FFE3B1",
+          "#FFF3DE"
+        ]
+      },
+      "dial-white": {
+        "role": "neutral",
+        "displayName": "Dial White",
+        "canonical": "#EEF2F6",
+        "tonalRamp": [
+          "#47494A",
+          "#77797B",
+          "#A7A9AC",
+          "#D6DADD",
+          "#F1F4F7",
+          "#F5F7FA",
+          "#F9FAFC",
+          "#FCFDFE"
+        ]
+      },
+      "label-grey": {
+        "role": "neutral",
+        "displayName": "Label Grey",
+        "canonical": "#8A9BB3",
+        "tonalRamp": [
+          "#292F36",
+          "#454E5A",
+          "#616C7D",
+          "#7C8CA1",
+          "#9CAABE",
+          "#B9C3D1",
+          "#D6DCE4",
+          "#EDF0F4"
+        ]
+      },
+      "alarm-red": {
+        "role": "alarm",
+        "displayName": "Alarm Red",
+        "canonical": "#FF4D4D",
+        "tonalRamp": [
+          "#4D1717",
+          "#802626",
+          "#B23636",
+          "#E64545",
+          "#FF6868",
+          "#FF9494",
+          "#FFC1C1",
+          "#FFE4E4"
+        ]
+      },
+      "sign-red": {
+        "role": "alarm",
+        "displayName": "Sign Red",
+        "canonical": "#D0021B",
+        "tonalRamp": [
+          "#3E0108",
+          "#68010E",
+          "#920113",
+          "#BB0218",
+          "#D7283D",
+          "#E36776",
+          "#EFA6AF",
+          "#F8D9DD"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "readout-xl": {
+        "displayName": "Readout XL",
+        "purpose": "Distance to the next turn."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "Route card gauges."
+      },
+      "instruction": {
+        "displayName": "Instruction",
+        "purpose": "Turn message."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Places, rows, buttons, search."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Units and secondary lines."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-float",
+        "value": "0 6px 24px #0a0f1a73",
+        "purpose": "Every panel floating on the map."
+      },
+      {
+        "name": "marker-lift",
+        "value": "0 2px 6px #0a0f1a80",
+        "purpose": "Incident badges."
+      }
+    ],
+    "motion": [
+      {
+        "name": "arrow-turn",
+        "value": "transform .3s",
+        "purpose": "Turn arrow rotating to the next manoeuvre; off under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "iphone-se",
+        "value": "375px"
+      },
+      {
+        "name": "iphone",
+        "value": "390px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Go button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action: start driving.",
+      "html": "<button class=\"ds-btn-go\">Go</button>",
+      "css": ".ds-btn-go{min-height:50px;padding:0 28px;border:1px solid #FFB020;border-radius:14px;background:#FFB020;color:#1A2433;font:700 19px 'Barlow Semi Condensed',system-ui,sans-serif;cursor:pointer}.ds-btn-go:hover{background:#FFC04D}.ds-btn-go:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
+    },
+    {
+      "name": "Quiet tool button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Square tool with a line icon (save, fuel, offline, voice).",
+      "html": "<button class=\"ds-btn-tool\" aria-label=\"Find fuel\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M5 10h9M14 9h1.5A1.5 1.5 0 0 1 17 10.5v5a1.5 1.5 0 0 0 3 0V8.5L17.5 6\"/></svg></button>",
+      "css": ".ds-btn-tool{width:50px;height:50px;display:grid;place-content:center;border:1px solid #2C3A4F;border-radius:14px;background:#223044;color:#EEF2F6;cursor:pointer}.ds-btn-tool:hover{border-color:#8A9BB3}.ds-btn-tool:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
+    },
+    {
+      "name": "End button",
+      "kind": "button",
+      "refersTo": "button-end",
+      "description": "Ends the route.",
+      "html": "<button class=\"ds-btn-end\">End</button>",
+      "css": ".ds-btn-end{min-height:50px;padding:0 24px;border:1px solid #FF4D4D;border-radius:14px;background:transparent;color:#FF4D4D;font:700 19px 'Barlow Semi Condensed',system-ui,sans-serif;cursor:pointer}.ds-btn-end:hover{background:#FF4D4D1a}.ds-btn-end:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
+    },
+    {
+      "name": "Search field",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Where to?",
+      "html": "<input class=\"ds-search\" type=\"search\" placeholder=\"Where to?\">",
+      "css": ".ds-search{width:280px;padding:13px 16px;border:1px solid #2C3A4F;border-radius:18px;background:#1A2433;color:#EEF2F6;caret-color:#FFB020;font:500 19px 'Barlow Semi Condensed',system-ui,sans-serif}.ds-search::placeholder{color:#8A9BB3}.ds-search:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
+    },
+    {
+      "name": "Route chip",
+      "kind": "chip",
+      "refersTo": "chip-route-selected",
+      "description": "One of up to three route choices; the selected one has the amber edge.",
+      "html": "<button class=\"ds-chip on\"><b>3 h 24 min</b><small>276 km</small></button><button class=\"ds-chip\"><b>3 h 44 min</b><small>316 km</small></button>",
+      "css": ".ds-chip{display:inline-grid;margin-right:8px;padding:6px 14px;border:1.5px solid #2C3A4F;border-radius:12px;background:#223044;color:#EEF2F6;font:500 16px 'Barlow Semi Condensed',system-ui,sans-serif;cursor:pointer}.ds-chip small{color:#8A9BB3;font-size:15px}.ds-chip.on{border-color:#FFB020;color:#FFB020}.ds-chip:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
+    },
+    {
+      "name": "Turn banner",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Next manoeuvre: rotated arrow, amber distance, instruction.",
+      "html": "<div class=\"ds-turn\"><svg viewBox=\"0 0 48 48\" width=\"56\" height=\"56\" style=\"transform:rotate(90deg)\"><path d=\"M24 4 L40 22 H30 V44 H18 V22 H8 Z\" fill=\"#EEF2F6\"/></svg><div><div class=\"ds-turn-d\">450 m</div><div>Turn right onto Calea Turzii</div></div></div>",
+      "css": ".ds-turn{display:flex;align-items:center;gap:14px;padding:12px 16px 14px;border:1px solid #2C3A4F;border-radius:18px;background:#1A2433;color:#EEF2F6;box-shadow:0 6px 24px #0a0f1a73;font:500 20px 'Barlow Semi Condensed',system-ui,sans-serif}.ds-turn-d{font-size:46px;font-weight:700;line-height:1;color:#FFB020;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Speed ring",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Your speed with the real limit sign attached.",
+      "html": "<div class=\"ds-speed\"><div class=\"ds-limit\">50</div><b>47</b><small>km/h</small></div>",
+      "css": ".ds-speed{position:relative;width:76px;height:76px;border:3px solid #2C3A4F;border-radius:50%;background:#1A2433;color:#EEF2F6;display:grid;place-content:center;text-align:center;font:500 12px 'Barlow Semi Condensed',system-ui,sans-serif}.ds-speed b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}.ds-speed small{color:#8A9BB3}.ds-limit{position:absolute;top:-8px;right:-12px;width:36px;height:36px;box-sizing:border-box;border:4px solid #D0021B;border-radius:50%;background:#fff;color:#111;display:grid;place-content:center;font-weight:700;font-size:16px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Cluster",
+    "overview": "Drum is a car's instrument cluster laid over the map. Every surface Drum draws is a dark, backlit panel, and the numbers that matter (distance to the next turn, time left, the speed you're doing) glow amber like dashboard readouts. The map is the windscreen: it stays bright and gets the space, and the panels sit on its edges the way a cluster sits under the glass.\n\nThe phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that animates for its own sake. Panels stay dark day and night; only the map switches (OpenFreeMap \"liberty\" by day, \"fiord\" when the iPhone is in dark mode). The user found the near-black \"dark\" map too dark, so dark stays a blue-grey, never black.\n\nControls feel solid and tactile, like physical car buttons: big, chunky, easy to hit with a thumb while driving.",
+    "keyCharacteristics": [
+      "Dark backlit panels over a bright map, the same day and night.",
+      "Amber means \"read this number\"; red means \"act now\"; nothing else is coloured.",
+      "Condensed, tabular numerals that don't jitter as they change.",
+      "Thumb-sized controls (50px), drawn line icons in one 2px stroke.",
+      "The voice gives directions; everything else is shown, not spoken."
+    ],
+    "rules": [
+      {
+        "name": "The One Backlight Rule",
+        "body": "Amber marks the single most important number in each panel. If two things in one panel are amber, one of them is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Alarm Means Act Rule",
+        "body": "Red appears only when the driver should do something: slow down, expect a closure, end the trip. It is never decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Numbers Lead Rule",
+        "body": "In a gauge, the number is set large and the unit sits small underneath (\"3:24\" over \"h left\"), never the other way round and never as an uppercase eyebrow.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do keep every panel on Cluster (#1A2433) with Bezel edges, day and night.",
+      "Do give each panel exactly one amber number, the one the driver needs first.",
+      "Do make every tappable control at least 50px tall, with its action as its label or aria-label (\"Find fuel\", \"Save this place\").",
+      "Do use tabular numerals for anything that changes while driving.",
+      "Do draw any new icon in the sprite on the 24px grid with a 2px round stroke.",
+      "Do screenshot every UI change at 390×844 and 375×667, in light and dark, before shipping."
+    ],
+    "donts": [
+      "Don't speak anything except directions and \"Rerouting\". The user asked for a quiet voice.",
+      "Don't use the near-black \"dark\" map style. The user found it too dark, so night is \"fiord\".",
+      "Don't use emoji or unicode characters as icons.",
+      "Don't colour anything red that doesn't ask the driver to act.",
+      "Don't set panel or button text below 15px. It has to read at arm's length on a mount.",
+      "Don't set a display style on an element that also uses `hidden` without the global `[hidden] { display: none !important }` rule. That bug once covered the search bar."
+    ]
+  }
+}
