@@ -175,7 +175,7 @@ export function searchCentres(points, cum, from, upto = 50000, step = 9000) {
 // Stations that sell both petrol and LPG, on the road ahead (within `near` m of the route), nearest first.
 // Only about 1 in 5 stations sells LPG, so allow a short detour.
 // `stations`: [{ lat, lon, petrol, lpg, ... }]
-export function fuelAhead(stations, points, cum, from, near = 2000) {
+export function fuelAhead(stations, points, cum, from, near = 5000) {
   return stations.filter(s => s.petrol && s.lpg)
     .map(s => ({ ...s, ...locate(points, cum, { latitude: s.lat, longitude: s.lon }, from) }))
     .filter(s => s.offBy < near && s.along > cum[from])

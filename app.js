@@ -856,7 +856,7 @@ $('#fuel').onclick = async () => {
     found.length > 1 && s.lpg === cheapest ? [s.brand, ' ', Object.assign(document.createElement('small'), { textContent: 'cheapest LPG', className: 'cheap' })] : s.brand,
     [`In ${fmtDistance(s.ahead)}`, s.offBy > 300 && `${fmtDistance(s.offBy)} off the route`, `petrol ${lei(s.petrol)}`, `LPG ${lei(s.lpg)}`, s.addr].filter(Boolean).join(', '),
     () => addStop({ name: `${s.brand}, ${s.addr || 'fuel'}`, lat: s.lat, lon: s.lon }),
-  )) : [listItem('No station with both petrol and LPG', 'None within 2 km of your route in the next 50 km')]);
+  )) : [listItem('No station with both petrol and LPG', 'None within 5 km of your route in the next 50 km')]);
 };
 
 $('#offline').onclick = async () => {

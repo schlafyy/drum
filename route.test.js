@@ -136,7 +136,7 @@ test('fuel stations ahead that sell both fuels', () => {
   const st = (id, lon, dLat, petrol, lpg) => ({ id, lat: 46 + dLat, lon, petrol, lpg });
   const got = fuelAhead([
     st('far', 23.5, 0, 7.9, 3.7), st('near', 23.2, 0.002, 7.8, 3.6), st('behind', 23.05, 0, 7.8, 3.6),
-    st('no-lpg', 23.3, 0, 7.8, null), st('off-road', 23.3, 0.02, 7.8, 3.6),
+    st('no-lpg', 23.3, 0, 7.8, null), st('off-road', 23.3, 0.06, 7.8, 3.6),
   ], pts, cum, 10).map(s => s.id);
   assert.deepEqual(got, ['near', 'far']);
 });
