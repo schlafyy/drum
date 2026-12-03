@@ -171,3 +171,13 @@ test('sun up or down in Cluj', () => {
   assert.equal(sunUp(Date.UTC(2026, 11, 3, 21), 46.77, 23.6), false);
   assert.equal(sunUp(Date.UTC(2026, 5, 21, 3), 46.77, 23.6), true);    // June, 06:00 local
 });
+
+import { pointAt } from './route.js';
+test('a point along the route, for the simulator', () => {
+  const road = [0, 1, 2].map(i => ({ latitude: 46, longitude: 23.6 + i * 0.01 })); // east, ~770 m apart
+  const cum = cumulative(road);
+  const p = pointAt(road, cum, cum[1] * 1.5);
+  assert.ok(Math.abs(p.longitude - 23.615) < 1e-6);
+  assert.equal(Math.round(p.heading), 90);
+  assert.equal(pointAt(road, cum, 1e9).longitude, 23.62); // past the end: stays at the end
+});

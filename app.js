@@ -2,7 +2,7 @@ import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
   sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
-  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp,
+  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -68,7 +68,8 @@ for (const el of [card, $('#rb')]) { // panel heights, for the map controls and 
   new ResizeObserver(() => document.body.style.setProperty(el === card ? '--card-h' : '--rb-h', `${el.offsetHeight}px`)).observe(el);
 }
 
-geo.on('geolocate', p => {
+geo.on('geolocate', p => sim || onFix(p)); // while simulating, real GPS is ignored
+function onFix(p) {
   const c = p.coords, now = Date.now();
   if (!here) setTimeout(checkNight); // first position: day or night where you are
   here = c;
@@ -85,7 +86,7 @@ geo.on('geolocate', p => {
   }
   if (c.accuracy < 200 && now - countyCheck > 20000) { countyCheck = now; visitCounty(c); }
   if (driving && trip) drive(c);
-});
+}
 
 // Nearest town within 15 km, for naming time-card stages.
 function nearestTown(c) {
@@ -110,8 +111,7 @@ function visitCounty(c) {
   if (!name) return;
   const seen = seenCounties();
   if (!seen[name]) {
-    seen[name] = Date.now();
-    localStorage.counties = JSON.stringify(seen);
+    if (!sim) { seen[name] = Date.now(); localStorage.counties = JSON.stringify(seen); } // pretend drives don't collect counties
     log?.fresh.add(name);
   }
   log?.counties.add(name);
@@ -724,7 +724,7 @@ $('#clear').onclick = () => {
     done = { to: log.to, date: log.start, end, km: log.m / 1000, min: (end - log.start) / 60000, top: Math.round(log.top),
       counties: [...log.counties], fresh: [...log.fresh], stages: log.stages, arrived: log.arrived, eta: log.eta, altMax: log.altMax,
       cost: tripCost(log.m) };
-    keep('trips', [done, ...load('trips')].slice(0, 100));
+    if (!sim) keep('trips', [done, ...load('trips')].slice(0, 100)); // pretend drives show the time card but aren't kept
   }
   if (rec) { saveRec(); clearInterval(recTimer); rec = null; }
   log = dest = trip = null;
@@ -924,8 +924,58 @@ $('#menu').onclick = () => (loadRec(), sheet('Drum', [
     $('#menu').onclick();
   }),
   listItem([icon('share', 'lead'), 'Send last drive'], 'As a file, to replay on a computer', sendRec),
+  listItem([icon('sim', 'lead'), 'Debug'], sim ? 'Pretending: GPS is simulated' : 'Pretend position and drives', showDebug),
   listItem([icon('key', 'lead'), 'TomTom key'], localStorage.tomtomKey ? 'Added' : 'Not added yet', () => { $('#sheet').close(); askKey(); }),
 ]));
+
+// Debug: a pretend position and drive, to try routes and the driving screen from anywhere.
+// The fake fixes go through onFix like real GPS, so everything downstream behaves as on the road.
+let sim = null;
+function simOn(at) {
+  sim ??= { speedUp: 4, paused: false, wrong: 0, timer: setInterval(simTick, 1000),
+    dot: new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'simdot' }) }) };
+  sim.pos = { latitude: at.lat, longitude: at.lng, heading: 0 };
+  sim.dot.setLngLat(at).addTo(map);
+  document.body.classList.add('sim');
+  simTick();
+}
+function simOff() {
+  clearInterval(sim.timer);
+  sim.dot.remove();
+  sim = null;
+  document.body.classList.remove('sim');
+}
+function simTick() {
+  const t = trip, p = sim.pos;
+  let speed = 0;
+  if (driving && t && !sim.paused) {
+    const at = locate(t.points, t.cum, p, t.i), end = t.cum.at(-1);
+    const limit = t.limits.find(x => x.startPointIndex <= at.index && at.index < x.endPointIndex)?.maxSpeedLimitInKmh;
+    speed = end - at.along > 5 ? (limit ?? 90) / 3.6 : 0; // at the speed limit, stopped at the destination
+    const step = speed * sim.speedUp;
+    if (sim.wrong > 0) { // a wrong turn: drive straight on, off the road
+      sim.wrong--;
+      const h = p.heading * Math.PI / 180, m = Math.max(step, 30);
+      p.latitude += m * Math.cos(h) / 111320;
+      p.longitude += m * Math.sin(h) / (111320 * Math.cos(p.latitude * Math.PI / 180));
+    } else Object.assign(p, pointAt(t.points, t.cum, Math.min(end, at.along + step)));
+  }
+  sim.dot.setLngLat([p.longitude, p.latitude]);
+  onFix({ coords: { ...p, accuracy: 5, altitude: null, speed } });
+}
+$('#debug').onclick = () => showDebug(); // the menu is hidden while driving
+function showDebug() {
+  sheet('Debug', [
+    listItem([icon('recenter', 'lead'), sim ? 'Move me to the map centre' : 'Pretend I’m at the map centre'],
+      'Real GPS is ignored until you go back to it', () => { simOn(map.getCenter()); $('#sheet').close(); toast('You’re at the map centre now'); }),
+    ...(sim ? [
+      listItem([icon('car', 'lead'), `Drive at ${sim.speedUp}× speed`], 'Pick a route and tap Go: it drives itself at the speed limit. Tap to change', () => { sim.speedUp = { 1: 4, 4: 16, 16: 1 }[sim.speedUp]; showDebug(); }),
+      listItem([icon('clock', 'lead'), sim.paused ? 'Resume driving' : 'Pause driving'], 'Stands still, as at traffic lights', () => { sim.paused = !sim.paused; showDebug(); }),
+      listItem([icon('alert', 'lead'), 'Take a wrong turn'], 'While driving: leaves the route to test rerouting', () => { sim.wrong = 8; sim.pos.heading = (sim.pos.heading + 90) % 360; $('#sheet').close(); }),
+      listItem([icon('close', 'lead'), 'Back to real GPS'], 'Stops pretending', () => { simOff(); $('#sheet').close(); toast('Using real GPS again'); }),
+    ] : []),
+  ]);
+}
 
 // Keep the screen on while a route is active (needed: web apps lose GPS when the screen locks).
 async function keepAwake() {

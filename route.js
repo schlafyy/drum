@@ -244,3 +244,16 @@ export function sunUp(date, lat, lon) {
   const ha = (gmst * 15 + lon) * rad - ra;
   return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) > -0.833 * rad;
 }
+
+// The spot `along` metres down the route and the road's compass heading there, for the debug simulator.
+export function pointAt(points, cum, along) {
+  let k = 0;
+  while (k < points.length - 2 && cum[k + 1] < along) k++;
+  const a = points[k], b = points[k + 1] ?? a, rad = Math.PI / 180;
+  const f = Math.min(1, Math.max(0, (along - cum[k]) / ((cum[k + 1] - cum[k]) || 1)));
+  return {
+    latitude: a.latitude + (b.latitude - a.latitude) * f,
+    longitude: a.longitude + (b.longitude - a.longitude) * f,
+    heading: (Math.atan2((b.longitude - a.longitude) * Math.cos(a.latitude * rad), b.latitude - a.latitude) / rad + 360) % 360,
+  };
+}
