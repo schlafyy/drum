@@ -721,10 +721,16 @@ $('#fuel').onclick = async () => {
   const from = trip.points[trip.i];
   let found;
   try {
-    const rest = trip.points.slice(trip.i);
-    const every = Math.ceil(rest.length / 500); // shortcut: at most ~500 route points, plenty to find stations
-    found = (await api(`search/2/searchAlongRoute/petrol%20station.json?maxDetourTime=600&limit=10&categorySet=7311&language=${LANG}`,
-      { route: { points: rest.filter((_, k) => k % every === 0).map(p => ({ lat: p.latitude, lon: p.longitude })) } })).results;
+    // TomTom returns at most 20 stations per search, so search the next 50 km and the whole route, then merge
+    const along = async pts => {
+      const every = Math.ceil(pts.length / 500); // shortcut: at most ~500 route points, plenty to find stations
+      return (await api(`search/2/searchAlongRoute/petrol%20station.json?maxDetourTime=600&limit=20&categorySet=7311&detourOffset=true&sortBy=detourOffset&language=${LANG}`,
+        { route: { points: pts.filter((_, k) => k % every === 0 || k === pts.length - 1).map(p => ({ lat: p.latitude, lon: p.longitude })) } })).results;
+    };
+    const rest = trip.points.slice(trip.i), at = trip.cum[trip.i];
+    const cut = trip.cum.slice(trip.i).findIndex(m => m - at > 50000);
+    const lists = await Promise.all(cut < 0 ? [along(rest)] : [along(rest.slice(0, Math.max(2, cut))), along(rest)]);
+    found = [...new Map(lists.flat().map(r => [r.id, r])).values()].sort((a, b) => (a.detourOffset ?? 0) - (b.detourOffset ?? 0));
   } catch {
     try { // nearest stations instead
       found = (await api(`search/2/categorySearch/petrol%20station.json?categorySet=7311&limit=10&language=${LANG}&lat=${from.latitude}&lon=${from.longitude}`)).results;
@@ -732,7 +738,7 @@ $('#fuel').onclick = async () => {
   }
   sheet('Fuel on your route', found.length ? found.map(r => listItem(
     place(r).name,
-    [r.detourTime != null && `+${Math.round(r.detourTime / 60)} min detour`, r.dist != null && fmtDistance(r.dist), r.address?.freeformAddress].filter(Boolean).join(', '),
+    [r.detourOffset != null && `In ${fmtDistance(r.detourOffset)}`, r.detourTime > 0 && `+${Math.round(r.detourTime / 60)} min detour`, r.dist != null && fmtDistance(r.dist), r.address?.freeformAddress].filter(Boolean).join(', '),
     () => addStop(place(r)),
   )) : [listItem('No stations found nearby', '')]);
 };
