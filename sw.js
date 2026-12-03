@@ -4,7 +4,7 @@
 // Map style and sprites (other sites): network first, saved copy after 4 s or offline.
 // Map tiles + fonts (.pbf): cache first, so areas you've viewed work without signal.
 // TomTom and the fuel price monitor (live data): never cached.
-const VERSION = '353cb2ccc2'; // run `node stamp.mjs` before each commit; a test checks it's current
+const VERSION = '8162bfb431'; // run `node stamp.mjs` before each commit; a test checks it's current
 const APP = `app-${VERSION}`, TILES = 'tiles-v1';
 const FILES = ['./', 'index.html', 'app.js', 'route.js', 'data/towns.json', 'data/counties.json', 'data/cameras.json', 'manifest.webmanifest', 'icon-180.png',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/fonts/fonts.css', 'vendor/fonts/barlow-sc-500-latin.woff2', 'vendor/fonts/barlow-sc-600-latin.woff2', 'vendor/fonts/barlow-sc-700-latin.woff2'];
@@ -19,17 +19,25 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
+// The saved map keeps the newest MAX_TILES pieces (roughly 200-400 MB): unlimited, a full phone can make iOS wipe
+// all of the app's data at once. shortcut: oldest-saved goes first, not least-used; fine while routes are re-saved.
+const MAX_TILES = 6000;
+let added = 0;
+async function trim(c) {
+  const keys = await c.keys(); // in the order they were saved
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_TILES)).map(k => c.delete(k)));
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.hostname === 'api.tomtom.com' || url.hostname === 'monitorulpreturilor.info') return; // live data, never cached
 
   if (url.pathname.endsWith('.pbf')) {
-    // shortcut: tile cache grows without limit, add pruning or a "download Romania" pack in stage 2
     e.respondWith(caches.open(TILES).then(async c => {
       const hit = await c.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok) c.put(req, res.clone());
+      if (res.ok) c.put(req, res.clone()).then(() => ++added % 200 || trim(c));
       return res;
     }));
     return;

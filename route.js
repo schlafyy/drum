@@ -274,3 +274,13 @@ export const bearing = (a, b) => {
   const r = Math.PI / 180;
   return (Math.atan2((b.longitude - a.longitude) * Math.cos(a.latitude * r), b.latitude - a.latitude) / r + 360) % 360;
 };
+
+// The speed limit at route point i: TomTom's sign if it has one, otherwise Romania's default for the road
+// (motorway 130, in town 50, elsewhere 90), marked as a guess. shortcut: express roads (100) and E-roads (100)
+// count as 90; upgrade if TomTom adds a road-class section.
+export function limitAt(t, i) {
+  const has = x => x.startPointIndex <= i && i < x.endPointIndex;
+  const sign = t.limits.find(has)?.maxSpeedLimitInKmh;
+  if (sign) return { kmh: sign, guess: false };
+  return { kmh: t.motorway?.some(has) ? 130 : t.urban?.some(has) ? 50 : 90, guess: true };
+}

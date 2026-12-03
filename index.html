@@ -64,6 +64,7 @@
   #gauges div:first-child b { color: var(--amber); }
   #info { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--dim); font-size: 16px; }
   #info .late { color: var(--amber); }
+  #limit.guess { border-style: dashed; opacity: .75; } /* Romania's default for the road, not a real sign */
   .arrow { width: 40px; height: 40px; filter: drop-shadow(0 2px 4px #0a0f1a99); } /* the car while driving, on the road */
   .arrow svg { width: 100%; height: 100%; display: block; } .arrow path { fill: var(--ink); stroke: var(--cluster); stroke-width: 2.5; stroke-linejoin: round; }
   body.driving .maplibregl-user-location-dot, body.driving .maplibregl-user-location-accuracy-circle, body.driving .simdot { display: none; } /* the arrow shows where you are */

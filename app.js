@@ -2,12 +2,12 @@ import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
   sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
-  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments, bearing,
+  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments, bearing, limitAt,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
 const REFRESH_MS = 5 * 60 * 1000; // re-check traffic every 5 minutes while driving
-const ROUTE_PARAMS = `traffic=true&sectionType=traffic&sectionType=speedLimit&sectionType=lanes&instructionsType=text&language=${LANG}`;
+const ROUTE_PARAMS = `traffic=true&sectionType=traffic&sectionType=speedLimit&sectionType=lanes&sectionType=urban&sectionType=motorway&instructionsType=text&language=${LANG}`;
 const $ = s => document.querySelector(s);
 const q = $('#q'), results = $('#results'), card = $('#card');
 const load = k => JSON.parse(localStorage[k] || '[]');
@@ -35,7 +35,8 @@ function icon(name, cls = '') {
 const dark = matchMedia('(prefers-color-scheme: dark)');
 let night = dark.matches;
 const styleUrl = () => `https://tiles.openfreemap.org/styles/${night ? 'fiord' : 'liberty'}`;
-const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6, attributionControl: { compact: true,
+const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6, pixelRatio: Math.min(devicePixelRatio, 2), // 3x screens: half the drawing work, looks the same
+  attributionControl: { compact: true,
   customAttribution: 'Towns: GeoNames (CC BY). Counties: geoBoundaries (CC BY). Altitude and weather: Open-Meteo. Speed cameras: OpenStreetMap contributors' } }); // Romania
 function checkNight() {
   const now = here ? !sunUp(Date.now(), here.latitude, here.longitude) : dark.matches;
@@ -63,7 +64,14 @@ map.on('style.load', () => { // first load and after every day/night switch
     layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'z'] },
     paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['has', 'alt'], 6, 7] },
   });
+  flatBuildings();
 });
+// While driving, buildings lie flat: 3D ones cost a lot to draw when the map is tilted and hide the road ahead.
+function flatBuildings() {
+  if (!map.getLayer('building-3d')) return; // the night map has flat buildings already
+  map.setLayoutProperty('building-3d', 'visibility', driving ? 'none' : 'visible');
+  map.setLayerZoomRange('building', 13, driving ? 24 : 14);
+}
 const setRoute = data => { routeData = data; map.getSource('route')?.setData(data); };
 
 let here = null, dest = null, stops = [], choices = [], trip = null, markers = [], log = null;
@@ -328,6 +336,8 @@ function pick(n, fit) {
     traffic: sections.filter(x => x.sectionType === 'TRAFFIC'),
     limits: sections.filter(x => x.sectionType === 'SPEED_LIMIT'),
     lanes: sections.filter(x => x.sectionType === 'LANES'),
+    urban: sections.filter(x => x.sectionType === 'URBAN'),
+    motorway: sections.filter(x => x.sectionType === 'MOTORWAY'),
     cameras: [], weather: [], arrivalWx: null,
     legEnds: r.legs.slice(0, -1).map(l => (legEnd += l.summary.lengthInMeters)), // where each stop is
     passes: closedPasses(points, new Date()),
@@ -588,6 +598,7 @@ $('#go').onclick = () => startDrive();
 function startDrive(old) {
   driving = following = true;
   document.body.classList.add('driving');
+  flatBuildings();
   document.body.classList.remove('free');
   $('#rb').hidden = false;
   say('Starting route', true); // iPhone only allows speech after a tap: this silent sentence unlocks it
@@ -639,8 +650,9 @@ function drive(c) {
 
   // Speed limit, with a little leeway for GPS error.
   const kmh = c.speed != null && c.speed >= 0 ? Math.round(c.speed * 3.6) : null;
-  const limit = t.limits.find(x => x.startPointIndex <= at.index && at.index < x.endPointIndex)?.maxSpeedLimitInKmh;
-  $('#limit').textContent = limit ?? '';
+  const { kmh: limit, guess } = limitAt(t, at.index);
+  $('#limit').textContent = limit;
+  $('#limit').classList.toggle('guess', guess); // no sign on this road: Romania's default, shown as an estimate
   setDial(kmh, limit);
 
   // Trip computer and tell-tale lamps.
@@ -818,6 +830,7 @@ function endDrive(end = Date.now()) {
   choices = [];
   driving = false;
   document.body.classList.remove('driving', 'free');
+  flatBuildings();
   $('#rb').hidden = $('#offer').hidden = true;
   speechSynthesis.cancel();
   clearInterval(timer);
@@ -1071,8 +1084,7 @@ function simTick() {
   if (driving) sim.ahead += (sim.speedUp - 1) * 1000; // time passes while stopped too
   if (driving && t && !sim.paused) {
     const at = locate(t.points, t.cum, p, t.i), end = t.cum.at(-1);
-    const limit = t.limits.find(x => x.startPointIndex <= at.index && at.index < x.endPointIndex)?.maxSpeedLimitInKmh;
-    speed = end - at.along > 5 ? (limit ?? 90) / 3.6 : 0; // at the speed limit, stopped at the destination
+    speed = end - at.along > 5 ? limitAt(t, at.index).kmh / 3.6 : 0; // at the speed limit, stopped at the destination
     const step = speed * sim.speedUp;
     if (sim.wrong > 0) { // a wrong turn: drive straight on, off the road
       sim.wrong--;
@@ -1097,7 +1109,9 @@ function showDebug() {
       listItem([icon('close', 'lead'), 'Back to real GPS'], 'Stops pretending', () => { simOff(); $('#sheet').close(); toast('Using real GPS again'); }),
     ] : []),
     listItem([icon('alert', 'lead'), 'Error log'], errs.length ? `${errs.length} saved, last: ${errs[0][1]}` : 'No errors so far',
-      errs.length ? () => sheet('Error log', errs.map(([t, m]) => listItem(m, new Date(t).toLocaleString()))) : null),
+      errs.length ? () => sheet('Error log', [
+        listItem([icon('close', 'lead'), 'Clear the log'], 'To see if new errors still appear', () => { localStorage.removeItem('errors'); $('#sheet').close(); toast('Error log cleared'); }),
+        ...errs.map(([t, m]) => listItem(m, new Date(t).toLocaleString()))]) : null),
   ]);
 }
 
@@ -1119,6 +1133,7 @@ document.addEventListener('visibilitychange', () => {
 if ('serviceWorker' in navigator) {
   const hadOne = !!navigator.serviceWorker.controller; // the very first install isn't an update
   navigator.serviceWorker.register('sw.js');
+  navigator.storage?.persist?.(); // asks iOS not to clear the app's data when the phone runs low on space
   // A new version finished downloading and took over: reload into it, unless a route is open (then next time).
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadOne && !dest) location.reload(); });
 }

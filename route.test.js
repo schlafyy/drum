@@ -207,3 +207,14 @@ test('bearing between two points', () => {
   assert.equal(Math.round(bearing(a, { latitude: 45.99, longitude: 23.6 })), 180);
   assert.equal(Math.round(bearing(a, { latitude: 46, longitude: 23.59 })), 270);
 });
+
+import { limitAt } from './route.js';
+test('speed limit: the sign first, else the default for the road', () => {
+  const s = (a, b, extra) => ({ startPointIndex: a, endPointIndex: b, ...extra });
+  const t = { limits: [s(0, 10, { maxSpeedLimitInKmh: 70 })], motorway: [s(20, 30)], urban: [s(30, 40)] };
+  assert.deepEqual(limitAt(t, 5), { kmh: 70, guess: false });
+  assert.deepEqual(limitAt(t, 25), { kmh: 130, guess: true });
+  assert.deepEqual(limitAt(t, 35), { kmh: 50, guess: true });
+  assert.deepEqual(limitAt(t, 15), { kmh: 90, guess: true });
+  assert.deepEqual(limitAt({ limits: [] }, 1), { kmh: 90, guess: true }); // a route saved before this change
+});
