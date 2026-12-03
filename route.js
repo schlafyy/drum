@@ -1,7 +1,7 @@
 // TomTom magnitudeOfDelay: 0 unknown, 1 minor, 2 moderate, 3 major, 4 closure/undefined
 const TRAFFIC_COLORS = ['#f97316', '#facc15', '#f97316', '#dc2626', '#7f1d1d'];
 
-const line = (points, color, z) => ({
+export const line = (points, color, z) => ({
   type: 'Feature',
   properties: { color, z },
   geometry: { type: 'LineString', coordinates: points.map(p => [p.longitude, p.latitude]) },
@@ -55,4 +55,41 @@ export function locate(points, cum, pos, from = 0) {
     if (d < best.offBy) best = { index: i, along: cum[i] + t * (cum[i + 1] - cum[i]), offBy: d };
   }
   return best;
+}
+
+export const distance = (a, b) => {
+  const [ax, ay] = xy(a, a.latitude), [bx, by] = xy(b, a.latitude);
+  return Math.hypot(bx - ax, by - ay);
+};
+
+// shortcut: TPEG cause codes TomTom puts in traffic sections, only the common ones; the rest fall back to the category
+const CAUSES = { 2: 'Accident', 5: 'Road blocked', 6: 'Slippery road', 10: 'Object on the road', 11: 'Animals on the road', 13: 'Broken-down vehicle', 14: 'Wrong-way driver', 15: 'Rockfall' };
+const CATEGORIES = { JAM: 'Traffic jam', ROAD_WORK: 'Road works', ROAD_CLOSURE: 'Road closed' };
+export const incidentText = s => CAUSES[s.tec?.causes?.[0]?.mainCauseCode] ?? CATEGORIES[s.simpleCategory] ?? 'Incident';
+export const incidentIcon = s => ({ 'Traffic jam': '🚗', 'Road works': '🚧', 'Road closed': '⛔', 'Road blocked': '⛔', Accident: '💥' })[incidentText(s)] ?? '⚠️';
+
+// shortcut: fixed list (Wikipedia + OpenStreetMap, Dec 2026); actual dates change yearly, so the warning says "usually"
+export const PASSES = [
+  { name: 'Transfăgărășan', at: [45.6033, 24.6170], note: 'Piscu Negru – Bâlea Cascadă is usually closed 1 Nov – 30 Jun',
+    closed: d => d.getMonth() >= 10 || d.getMonth() < 5 || (d.getMonth() === 5 && d.getDate() < 30) },
+  { name: 'Transalpina', at: [45.3452, 23.6567], note: 'Rânca – Obârșia Lotrului is usually closed in winter',
+    closed: d => d.getMonth() >= 10 || d.getMonth() < 5 },
+];
+// Passes the route goes over (within about 1 km of the summit) that are usually closed on `date`.
+export const closedPasses = (points, date) => PASSES.filter(p => p.closed(date) &&
+  points.some(q => Math.abs(q.latitude - p.at[0]) < 0.01 && Math.abs(q.longitude - p.at[1]) < 0.014));
+
+// Map tiles covering the route (plus `pad` tiles either side) at the given zoom levels, as "z/x/y".
+export function tilesAlong(points, zooms, pad = 1) {
+  const keys = new Set();
+  for (const z of zooms) {
+    const n = 2 ** z;
+    for (const p of points) {
+      const lat = p.latitude * RAD;
+      const x = Math.floor((p.longitude + 180) / 360 * n);
+      const y = Math.floor((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n);
+      for (let dx = -pad; dx <= pad; dx++) for (let dy = -pad; dy <= pad; dy++) keys.add(`${z}/${x + dx}/${y + dy}`);
+    }
+  }
+  return [...keys];
 }

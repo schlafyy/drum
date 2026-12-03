@@ -6,51 +6,92 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#111827">
+<meta name="color-scheme" content="light dark">
 <title>Drum</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <style>
-  html, body { margin: 0; height: 100%; font: 16px -apple-system, system-ui, sans-serif; }
+  :root { --panel: #fff; --text: #111; --muted: #666; --line: #eee; }
+  @media (prefers-color-scheme: dark) { :root { --panel: #1f2937; --text: #f3f4f6; --muted: #9ca3af; --line: #374151; } }
+  html, body { margin: 0; height: 100%; font: 16px -apple-system, system-ui, sans-serif; color: var(--text); }
+  button { font: inherit; color: inherit; cursor: pointer; }
   #map { position: fixed; inset: 0; }
   #top { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
-  #q { flex: 1; font-size: 17px; padding: 12px 14px; border: 0; border-radius: 12px; box-shadow: 0 2px 8px #0004; }
-  #top button { width: 46px; border: 0; border-radius: 12px; background: #fff; font-size: 20px; box-shadow: 0 2px 8px #0004; }
-  #results { width: 100%; margin: 0; padding: 0; list-style: none; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px #0004; }
+  #q { flex: 1; font-size: 17px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: 0 2px 8px #0004; }
+  #top > button { width: 46px; border: 0; border-radius: 12px; background: var(--panel); font-size: 20px; box-shadow: 0 2px 8px #0004; }
+  #results, #sheet ul { width: 100%; margin: 0; padding: 0; list-style: none; background: var(--panel); border-radius: 12px; overflow: hidden auto; max-height: 60vh; }
+  #results { box-shadow: 0 2px 8px #0004; }
   #results:empty { display: none; }
-  #results button { display: block; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid #eee; background: none; text-align: left; font-size: 16px; }
-  #results small { color: #666; }
+  #results li, #sheet li { display: flex; border-bottom: 1px solid var(--line); }
+  #results li button, #sheet li button { padding: 12px 14px; border: 0; background: none; text-align: left; font-size: 16px; }
+  #results li button:first-child, #sheet li button:first-child { flex: 1; }
+  #results li button + button, #sheet li button + button { color: #2563eb; font-weight: 600; white-space: nowrap; }
+  small { color: var(--muted); }
   #card { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px); padding: 14px 16px; background: #111827; color: #fff; border-radius: 16px; box-shadow: 0 2px 12px #0006; }
   #eta { font-size: 28px; font-weight: 700; }
   #info { color: #cbd5e1; margin-top: 4px; }
-  #btns { display: flex; gap: 10px; margin-top: 12px; }
-  #btns button { flex: 1; padding: 12px; border: 0; border-radius: 12px; color: #fff; font-size: 18px; font-weight: 600; }
+  #warn { color: #fbbf24; margin-top: 6px; white-space: pre-line; }
+  #warn:empty, #choices:empty { display: none; }
+  #choices { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
+  #choices button { flex: 1; padding: 8px; border: 2px solid #374151; border-radius: 10px; background: none; font-size: 15px; white-space: nowrap; }
+  #choices button.on { border-color: #2563eb; background: #1e3a8a; }
+  #btns { display: flex; gap: 8px; margin-top: 12px; }
+  #btns button { flex: 1; padding: 12px 8px; border: 0; border-radius: 12px; background: #374151; font-size: 18px; font-weight: 600; }
+  #btns .icon { flex: 0 0 52px; }
   #go { background: #16a34a; }
   #clear { background: #dc2626; }
-  #mute, #centre { display: none; background: #374151; }
+  #mute, #centre { display: none; }
   body.driving #mute, body.driving.free #centre { display: block; }
+  body.driving #top, body.driving #go, body.driving #save, body.driving #offline, body.driving #choices { display: none; }
   #next { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 10px; right: 10px; padding: 14px 16px; background: #065f46; color: #fff; border-radius: 16px; box-shadow: 0 2px 12px #0006; }
   #ndist { font-size: 32px; font-weight: 700; }
   #nmsg { font-size: 19px; margin-top: 2px; }
-  body.driving #top, body.driving #go { display: none; }
+  #speedo { position: fixed; left: 10px; top: calc(env(safe-area-inset-top) + 130px); text-align: center; }
+  #limit { width: 52px; height: 52px; line-height: 44px; border: 4px solid #dc2626; border-radius: 50%; background: #fff; color: #111; font-size: 22px; font-weight: 800; box-sizing: border-box; }
+  #limit:empty { display: none; }
+  #speed { margin-top: 6px; padding: 4px 8px; border-radius: 8px; background: #111827; color: #fff; font-weight: 700; }
+  #speedo.over #limit { background: #dc2626; color: #fff; }
+  #offer { position: fixed; left: 72px; right: 10px; top: calc(env(safe-area-inset-top) + 130px); padding: 14px 16px; background: #1e3a8a; color: #fff; border-radius: 16px; box-shadow: 0 2px 12px #0006; }
+  #offer div { display: flex; gap: 8px; margin-top: 10px; }
+  #offer button { flex: 1; padding: 10px; border: 0; border-radius: 10px; background: #2563eb; font-weight: 600; }
+  #offer button + button { background: #374151; }
   #toast { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); padding: 10px 16px; background: #000c; color: #fff; border-radius: 10px; }
-  .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 190px); }
+  #sheet { width: min(92vw, 480px); padding: 16px; border: 0; border-radius: 16px; background: var(--panel); color: var(--text); }
+  #sheet::backdrop { background: #0006; }
+  #sheet h3 { margin: 0 0 10px; }
+  #sheet form button { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 12px; background: var(--line); font-weight: 600; }
+  .incident { font-size: 22px; filter: drop-shadow(0 1px 2px #0008); }
+  .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 230px); }
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div id="top">
   <input id="q" type="search" placeholder="Where to?" autocomplete="off" enterkeyhint="search" aria-label="Search destination">
-  <button id="key" aria-label="TomTom API key">⚙</button>
+  <button id="menu" aria-label="Menu">☰</button>
   <ul id="results"></ul>
 </div>
 <div id="card" hidden>
   <div id="eta"></div>
   <div id="info"></div>
-  <div id="btns"><button id="go">Go</button><button id="centre">Re-centre</button><button id="mute"></button><button id="clear">End</button></div>
+  <div id="warn"></div>
+  <div id="choices"></div>
+  <div id="btns">
+    <button id="go">Go</button>
+    <button id="centre">Re-centre</button>
+    <button id="mute"></button>
+    <button id="save" class="icon" aria-label="Save place">☆</button>
+    <button id="fuel" class="icon" aria-label="Fuel stations">⛽</button>
+    <button id="offline" class="icon" aria-label="Save map for offline">⬇</button>
+    <button id="clear">End</button>
+  </div>
 </div>
 <div id="next" hidden><div id="ndist"></div><div id="nmsg"></div></div>
+<div id="speedo" hidden><div id="limit"></div><div id="speed"></div></div>
+<div id="offer" hidden><span></span><div><button id="take">Switch</button><button id="skip">No thanks</button></div></div>
 <div id="toast" hidden></div>
+<dialog id="sheet"><h3></h3><ul></ul><form method="dialog"><button>Close</button></form></dialog>
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script type="module" src="app.js"></script>
 </body>

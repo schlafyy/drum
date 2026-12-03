@@ -1,48 +1,66 @@
-import { routeFeatures, fmtDuration, fmtDistance, spokenDistance, cumulative, locate } from './route.js';
+import {
+  routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
+  incidentText, incidentIcon, closedPasses, tilesAlong,
+} from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
-const REFRESH_MS = 5 * 60 * 1000; // re-check traffic every 5 minutes
+const REFRESH_MS = 5 * 60 * 1000; // re-check traffic every 5 minutes while driving
+const ROUTE_PARAMS = `traffic=true&sectionType=traffic&sectionType=speedLimit&instructionsType=text&language=${LANG}`;
 const $ = s => document.querySelector(s);
 const q = $('#q'), results = $('#results'), card = $('#card');
+const load = k => JSON.parse(localStorage[k] || '[]');
+const keep = (k, v) => (localStorage[k] = JSON.stringify(v));
 
-const map = new maplibregl.Map({
-  container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/liberty',
-  center: [25, 45.9], // Romania
-  zoom: 6,
-});
+// --- Map (dark style when the iPhone is in dark mode, e.g. "Automatic" switches at sunset) ---
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const styleUrl = () => `https://tiles.openfreemap.org/styles/${dark.matches ? 'dark' : 'liberty'}`;
+const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6 }); // Romania
+dark.addEventListener('change', () => map.setStyle(styleUrl(), { diff: false }));
+
 const geo = new maplibregl.GeolocateControl({
   trackUserLocation: true,
   showUserHeading: true,
   positionOptions: { enableHighAccuracy: true },
 });
 map.addControl(geo, 'bottom-right');
+map.once('load', () => geo.trigger());
 
-let here = null, dest = null, timer = null, lock = null, trip = null, driving = false, following = true;
-geo.on('geolocate', p => { here = p.coords; if (driving && trip) drive(p.coords); });
-
-map.on('load', () => {
-  geo.trigger();
-  map.addSource('route', { type: 'geojson', data: routeFeatures([]) });
+let routeData = routeFeatures([]);
+map.on('style.load', () => { // first load and after every day/night switch
+  map.addSource('route', { type: 'geojson', data: routeData });
   map.addLayer({
     id: 'route', type: 'line', source: 'route',
     layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'z'] },
-    paint: { 'line-color': ['get', 'color'], 'line-width': 7 },
+    paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['has', 'alt'], 6, 7] },
   });
+});
+const setRoute = data => { routeData = data; map.getSource('route')?.setData(data); };
+
+let here = null, dest = null, stops = [], choices = [], trip = null, markers = [], log = null;
+let timer = null, lock = null, driving = false, following = true;
+
+geo.on('geolocate', p => {
+  const c = p.coords;
+  here = c;
+  if (log && c.accuracy < 30 && (c.speed ?? 1) > 1) { // trip log: count only real movement, not GPS jitter
+    if (log.last) log.m += distance(log.last, c);
+    log.last = c;
+  }
+  if (driving && trip) drive(c);
 });
 
 // --- TomTom ---
 function askKey() {
-  const k = prompt('Paste your TomTom API key (developer.tomtom.com):', localStorage.tomtomKey || '');
+  const k = prompt('Paste your TomTom API key (my.tomtom.com/keys):', localStorage.tomtomKey || '');
   if (k?.trim()) localStorage.tomtomKey = k.trim();
 }
-$('#key').onclick = askKey;
 
-async function api(path) {
+async function api(path, body) {
   if (!localStorage.tomtomKey) askKey();
-  if (!localStorage.tomtomKey) throw new Error('A TomTom key is needed (⚙)');
-  const res = await fetch(`https://api.tomtom.com/${path}&key=${encodeURIComponent(localStorage.tomtomKey)}`);
-  if (res.status === 401 || res.status === 403) throw new Error('TomTom rejected the key (⚙ to change it)');
+  if (!localStorage.tomtomKey) throw new Error('A TomTom key is needed (☰ → TomTom key)');
+  const res = await fetch(`https://api.tomtom.com/${path}&key=${encodeURIComponent(localStorage.tomtomKey)}`,
+    body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status === 401 || res.status === 403) throw new Error('TomTom rejected the key (☰ → TomTom key)');
   if (!res.ok) throw new Error(`TomTom error ${res.status}`);
   return res.json();
 }
@@ -55,9 +73,59 @@ function toast(msg) {
   toast.t = setTimeout(() => (t.hidden = true), 3500);
 }
 
-// --- Search ---
+// A list row: main text, small grey line, and an optional extra button on the right.
+function listItem(main, sub, onTap, extra) {
+  const li = document.createElement('li');
+  const b = document.createElement('button');
+  b.append(main);
+  if (sub) {
+    const s = document.createElement('small');
+    s.textContent = sub;
+    b.append(document.createElement('br'), s);
+  }
+  b.onclick = onTap;
+  li.append(b);
+  if (extra) {
+    const x = document.createElement('button');
+    x.textContent = extra[0];
+    x.onclick = extra[1];
+    li.append(x);
+  }
+  return li;
+}
+
+function sheet(title, items) {
+  const d = $('#sheet');
+  if (d.open) d.close();
+  d.querySelector('h3').textContent = title;
+  d.querySelector('ul').replaceChildren(...items);
+  d.showModal();
+}
+
+// --- Search, saved places, recent ---
+const place = r => ({ name: r.poi?.name || r.address.freeformAddress, lat: r.position.lat, lon: r.position.lon });
+
+function shortcuts() {
+  if (q.value.trim()) return;
+  const saved = load('places');
+  const recent = load('recent').filter(r => !saved.some(s => s.name === r.name));
+  results.replaceChildren(
+    ...saved.map(p => listItem(`⭐ ${p.name}`, '', () => go(p), ['✕', () => {
+      keep('places', load('places').filter(s => s.name !== p.name));
+      shortcuts();
+    }])),
+    ...recent.map(p => listItem(`🕘 ${p.name}`, '', () => go(p))),
+  );
+}
+q.addEventListener('focus', shortcuts);
+map.on('click', () => { results.replaceChildren(); q.blur(); });
+
 let typing;
-q.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => search().catch(e => toast(e.message)), 350); });
+q.addEventListener('input', () => {
+  clearTimeout(typing);
+  if (!q.value.trim()) return shortcuts();
+  typing = setTimeout(() => search().catch(e => toast(e.message)), 350);
+});
 
 async function search() {
   const text = q.value.trim();
@@ -66,67 +134,159 @@ async function search() {
   const data = await api(`search/2/search/${encodeURIComponent(text)}.json?countrySet=RO&typeahead=true&limit=6&language=${LANG}${near}`);
   if (text !== q.value.trim()) return; // user kept typing, a newer search is coming
   results.replaceChildren(...data.results.map(r => {
-    const name = r.poi?.name || r.address.freeformAddress;
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.innerHTML = '<span></span><br><small></small>';
-    b.firstChild.textContent = name;
-    b.lastChild.textContent = r.address.freeformAddress;
-    b.onclick = () => go(r, name);
-    li.append(b);
-    return li;
+    const p = place(r);
+    return listItem(p.name, r.address.freeformAddress, () => go(p), dest && ['+ Stop', () => addStop(p)]);
   }));
 }
 
 // --- Route ---
-async function go(place, name) {
+async function go(p) {
   results.replaceChildren();
-  q.value = name;
+  q.value = p.name;
   q.blur();
-  dest = place.position;
-  try { await route(true); } catch (e) { return toast(e.message); }
+  dest = p;
+  stops = [];
+  keep('recent', [p, ...load('recent').filter(r => r.name !== p.name)].slice(0, 8));
+  await start();
+}
+
+async function addStop(p) {
+  results.replaceChildren();
+  $('#sheet').close();
+  q.value = dest.name;
+  q.blur();
+  stops.push(p);
+  await start();
+  toast(`Stop added: ${p.name}`);
+}
+
+async function start() {
+  try { await plan(!driving); } catch (e) { return toast(e.message); }
   clearInterval(timer);
-  timer = setInterval(() => route(false).catch(() => {}), REFRESH_MS); // no signal: keep the last route
+  timer = setInterval(() => driving && refresh().catch(() => {}), REFRESH_MS); // no signal: keep the last route
   keepAwake();
 }
 
 const currentPosition = () => new Promise((ok, fail) =>
   navigator.geolocation.getCurrentPosition(p => ok(p.coords), () => fail(new Error('No GPS position yet')), { enableHighAccuracy: true, timeout: 15000 }));
 
-async function route(fit) {
+// A fresh route from where we are, through the stops, to the destination.
+async function plan(fit) {
   const from = here || await currentPosition();
   // the direction we're driving, so a re-route doesn't start with a U-turn
   const heading = from.speed > 2 && Number.isFinite(from.heading) ? `&vehicleHeading=${Math.round(from.heading)}` : '';
-  const data = await api(`routing/1/calculateRoute/${from.latitude},${from.longitude}:${dest.lat},${dest.lon}/json?traffic=true&sectionType=traffic&instructionsType=text&language=${LANG}${heading}`);
+  const locs = [[from.latitude, from.longitude], ...[...stops, dest].map(p => [p.lat, p.lon])].join(':');
+  const data = await api(`routing/1/calculateRoute/${locs}/json?${ROUTE_PARAMS}${heading}${fit ? '&maxAlternatives=2' : ''}`);
   if (!dest) return; // ended while waiting
-  const r = data.routes[0], s = r.summary;
+  choices = data.routes;
+  pick(0, fit);
+}
+
+// Traffic refresh that keeps you on the route you're driving, and offers a faster one if TomTom finds it.
+async function refresh() {
+  if (!trip || !here) return;
+  if (stops.length) return plan(false); // shortcut: with stops we re-plan instead of keeping the exact route
+  const rest = trip.points.slice(trip.i + 1);
+  if (rest.length < 2) return;
+  let data;
+  try {
+    data = await api(`routing/1/calculateRoute/${here.latitude},${here.longitude}:${dest.lat},${dest.lon}/json?${ROUTE_PARAMS}&maxAlternatives=1&alternativeType=betterRoute`,
+      { supportingPoints: [{ latitude: here.latitude, longitude: here.longitude }, ...rest] });
+  } catch {
+    return plan(false); // TomTom couldn't rebuild our route: plan a fresh one instead
+  }
+  if (!dest) return;
+  const [mine, better] = data.routes;
+  choices = [mine];
+  pick(0, false);
+  const saves = better ? mine.summary.travelTimeInSeconds - better.summary.travelTimeInSeconds : 0;
+  if (saves >= 180) offer(better, saves);
+}
+
+// Worth a marker and a spoken warning: anything but small jams.
+const notable = x => x.simpleCategory !== 'JAM' || x.magnitudeOfDelay >= 2;
+
+function pick(n, fit) {
+  const r = choices[n], s = r.summary, sections = r.sections ?? []; // TomTom leaves sections out when there are none
   const points = r.legs.flatMap(l => l.points);
-  map.getSource('route').setData(routeFeatures(points, r.sections));
+  let legEnd = 0;
   trip = {
     points, cum: cumulative(points), steps: r.guidance?.instructions ?? [],
     total: s.lengthInMeters, time: s.travelTimeInSeconds, delay: s.trafficDelayInSeconds,
-    jams: (r.sections ?? []).filter(x => x.sectionType === 'TRAFFIC').length, // TomTom leaves sections out when there's no traffic
-    i: 0, off: 0, spoken: trip?.spoken ?? new Set(), // kept across traffic refreshes so nothing is said twice
+    traffic: sections.filter(x => x.sectionType === 'TRAFFIC'),
+    limits: sections.filter(x => x.sectionType === 'SPEED_LIMIT'),
+    legEnds: r.legs.slice(0, -1).map(l => (legEnd += l.summary.lengthInMeters)), // where each stop is
+    passes: closedPasses(points, new Date()),
+    at: Date.now(), i: 0, off: 0,
+    spoken: trip?.spoken ?? new Set(), // kept across refreshes so nothing is said twice
   };
-  showTrip(s.lengthInMeters, s.travelTimeInSeconds);
+
+  const alts = choices.flatMap((c, k) => {
+    if (k === n) return [];
+    const f = line(c.legs.flatMap(l => l.points), '#94a3b8', -1);
+    f.properties.alt = k;
+    return [f];
+  });
+  setRoute({ type: 'FeatureCollection', features: [...alts, ...routeFeatures(points, trip.traffic).features] });
+
+  markers.forEach(m => m.remove());
+  markers = trip.traffic.filter(notable).map(x => {
+    const el = document.createElement('div');
+    el.className = 'incident';
+    el.textContent = incidentIcon(x);
+    el.title = incidentText(x);
+    const p = points[x.startPointIndex];
+    return new maplibregl.Marker({ element: el }).setLngLat([p.longitude, p.latitude]).addTo(map);
+  });
+
+  showTrip(trip.total, trip.time);
+  $('#warn').textContent = trip.passes.map(p => `⚠️ ${p.name}: ${p.note}`).join('\n');
+  $('#choices').replaceChildren(...(choices.length > 1 ? choices.map((c, k) => {
+    const b = document.createElement('button');
+    b.textContent = `${fmtDuration(c.summary.travelTimeInSeconds)} · ${Math.round(c.summary.lengthInMeters / 1000)} km`;
+    b.className = k === n ? 'on' : '';
+    b.onclick = () => pick(k, false);
+    return b;
+  }) : []));
   card.hidden = false;
 
   if (fit) {
     const b = new maplibregl.LngLatBounds();
-    points.forEach(p => b.extend([p.longitude, p.latitude]));
+    choices.forEach(c => c.legs.forEach(l => l.points.forEach(p => b.extend([p.longitude, p.latitude]))));
     unfollow();
-    map.fitBounds(b, { padding: { top: 90, bottom: 220, left: 40, right: 40 } });
+    map.fitBounds(b, { padding: { top: 90, bottom: 280, left: 40, right: 40 } });
   }
 }
+map.on('click', 'route', e => {
+  const alt = e.features[0]?.properties.alt;
+  if (alt != null && !driving) pick(alt, false);
+});
 
 function showTrip(metres, seconds) {
   const arrive = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const jams = trip.traffic.length;
   $('#eta').textContent = `${fmtDuration(seconds)} · ${arrive}`;
   $('#info').textContent = [
     `${(metres / 1000).toFixed(metres < 10000 ? 1 : 0)} km`,
     trip.delay >= 60 ? `+${fmtDuration(trip.delay)} traffic` : 'no traffic delays',
-    trip.jams ? `${trip.jams} slowdown${trip.jams > 1 ? 's' : ''}` : '',
+    jams ? `${jams} slowdown${jams > 1 ? 's' : ''}` : '',
+    stops.length ? `${stops.length} stop${stops.length > 1 ? 's' : ''}` : '',
   ].filter(Boolean).join(' · ');
+}
+
+function offer(route, saves) {
+  const o = $('#offer');
+  o.querySelector('span').textContent = `Faster route found: saves ${fmtDuration(saves)}`;
+  o.hidden = false;
+  say('Faster route available', true);
+  $('#take').onclick = () => {
+    o.hidden = true;
+    choices = [route];
+    pick(0, false);
+    say('Switched to the faster route');
+  };
+  $('#skip').onclick = () => (o.hidden = true);
+  setTimeout(() => (o.hidden = true), 30000);
 }
 
 // A move without zooming takes the locate button out of "follow me", which would fight our camera.
@@ -134,7 +294,7 @@ const unfollow = () => map.jumpTo({ center: map.getCenter() });
 
 // --- Driving ---
 const muteBtn = $('#mute');
-const showMute = () => (muteBtn.textContent = localStorage.muted ? '🔇 Muted' : '🔊 Sound');
+const showMute = () => (muteBtn.textContent = localStorage.muted ? '🔇' : '🔊');
 showMute();
 muteBtn.onclick = () => {
   if (localStorage.muted) delete localStorage.muted; else localStorage.muted = '1';
@@ -142,11 +302,12 @@ muteBtn.onclick = () => {
   if (localStorage.muted) speechSynthesis.cancel();
 };
 
-function say(text) {
+// queue: wait for the current sentence instead of cutting it off (for warnings, not turns)
+function say(text, queue = false) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-GB';
   u.volume = localStorage.muted ? 0 : 1; // still speak silently when muted, so iPhone keeps speech unlocked
-  speechSynthesis.cancel(); // the newest instruction wins
+  if (!queue) speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
 
@@ -154,13 +315,18 @@ $('#go').onclick = () => {
   driving = following = true;
   document.body.classList.add('driving');
   document.body.classList.remove('free');
-  $('#next').hidden = false;
-  say('Starting route'); // iPhone only allows speech after a tap, this unlocks it
+  $('#next').hidden = $('#speedo').hidden = false;
+  // iPhone only allows speech after a tap, this first sentence unlocks it
+  say(trip.passes.length
+    ? `Starting route. Warning: ${trip.passes.map(p => p.name).join(' and ')} is usually closed at this time of year`
+    : 'Starting route');
+  log = { start: Date.now(), m: 0, last: null, to: dest.name };
   unfollow();
+  if (Date.now() - trip.at > 120000) refresh().catch(() => {}); // route was planned a while ago: fresh traffic
   if (here) drive(here);
 };
 
-let rerouted = 0;
+let rerouted = 0, warnedSpeed = 0;
 function drive(c) {
   const t = trip;
   const at = locate(t.points, t.cum, c, t.i);
@@ -171,14 +337,43 @@ function drive(c) {
     if (++t.off >= 3 && Date.now() - rerouted > 20000) {
       rerouted = Date.now();
       say('Rerouting');
-      route(false).catch(() => {}); // no signal: tried again 20 s later
+      plan(false).catch(() => {}); // no signal: tried again 20 s later
     }
   } else t.off = 0;
 
+  while (t.legEnds.length && at.along > t.legEnds[0] - 50) { // reached a stop
+    t.legEnds.shift();
+    stops.shift();
+  }
+
   const left = Math.max(0, t.total - at.along);
   showTrip(left, t.time * left / t.total);
-
   const v = Math.max(c.speed || 0, 8); // m/s, at least ~30 km/h so warnings never come too late
+
+  // Speed limit, with a little leeway for GPS error.
+  const kmh = c.speed != null && c.speed >= 0 ? Math.round(c.speed * 3.6) : null;
+  const limit = t.limits.find(x => x.startPointIndex <= at.index && at.index < x.endPointIndex)?.maxSpeedLimitInKmh;
+  const over = limit && kmh > limit + 5;
+  $('#limit').textContent = limit ?? '';
+  $('#speed').textContent = kmh == null ? '–' : `${kmh} km/h`;
+  $('#speedo').classList.toggle('over', !!over);
+  if (over && Date.now() - warnedSpeed > 60000) {
+    warnedSpeed = Date.now();
+    say(`Speed limit ${limit}`, true);
+  }
+
+  // Incidents ahead: warned once, about a minute before.
+  for (const x of t.traffic.filter(notable)) {
+    const p = t.points[x.startPointIndex], dist = t.cum[x.startPointIndex] - at.along;
+    const key = `incident ${p.latitude},${p.longitude}`;
+    if (dist > 0 && dist <= Math.max(1000, v * 60) && !t.spoken.has(key)) {
+      t.spoken.add(key);
+      const delay = x.delayInSeconds >= 60 ? `, ${Math.round(x.delayInSeconds / 60)} minutes delay` : '';
+      say(`${incidentText(x)} in ${spokenDistance(dist)}${delay}`, true);
+    }
+  }
+
+  // Turn-by-turn.
   const step = t.steps.find(x => x.routeOffsetInMeters > at.along);
   if (step) {
     const k = step.point ? `${step.point.latitude},${step.point.longitude}` : step.message; // same turn after a refresh = same key
@@ -223,19 +418,85 @@ $('#centre').onclick = () => {
 };
 
 $('#clear').onclick = () => {
-  dest = trip = null;
+  if (log && log.m > 300) {
+    keep('trips', [{ to: log.to, date: log.start, km: log.m / 1000, min: (Date.now() - log.start) / 60000 }, ...load('trips')].slice(0, 100));
+  }
+  log = dest = trip = null;
+  stops = [];
+  choices = [];
   driving = false;
   document.body.classList.remove('driving', 'free');
-  $('#next').hidden = true;
+  $('#next').hidden = $('#speedo').hidden = $('#offer').hidden = true;
   speechSynthesis.cancel();
   clearInterval(timer);
-  map.getSource('route').setData(routeFeatures([]));
+  markers.forEach(m => m.remove());
+  markers = [];
+  setRoute(routeFeatures([]));
   map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
   card.hidden = true;
   q.value = '';
   lock?.release();
   lock = null;
 };
+
+// --- Card buttons ---
+$('#save').onclick = () => {
+  const name = prompt('Save this place as (e.g. Home):', dest.name)?.trim();
+  if (!name) return;
+  keep('places', [...load('places').filter(p => p.name !== name), { ...dest, name }]);
+  toast(`Saved ⭐ ${name}`);
+};
+
+$('#fuel').onclick = async () => {
+  toast('Looking for fuel…');
+  const from = trip.points[trip.i];
+  let found;
+  try {
+    const rest = trip.points.slice(trip.i);
+    const every = Math.ceil(rest.length / 500); // shortcut: at most ~500 route points, plenty to find stations
+    found = (await api(`search/2/searchAlongRoute/petrol%20station.json?maxDetourTime=600&limit=10&categorySet=7311&language=${LANG}`,
+      { route: { points: rest.filter((_, k) => k % every === 0).map(p => ({ lat: p.latitude, lon: p.longitude })) } })).results;
+  } catch {
+    try { // nearest stations instead
+      found = (await api(`search/2/categorySearch/petrol%20station.json?categorySet=7311&limit=10&language=${LANG}&lat=${from.latitude}&lon=${from.longitude}`)).results;
+    } catch (e) { return toast(e.message); }
+  }
+  sheet('⛽ Fuel stations', found.length ? found.map(r => listItem(
+    place(r).name,
+    [r.detourTime != null && `+${Math.round(r.detourTime / 60)} min detour`, r.dist != null && fmtDistance(r.dist), r.address?.freeformAddress].filter(Boolean).join(' · '),
+    () => addStop(place(r)),
+  )) : [listItem('No stations found nearby', '')]);
+};
+
+$('#offline').onclick = async () => {
+  const url = map.getSource('openmaptiles')?.tiles?.[0];
+  if (!url) return toast('Map not ready yet, try again');
+  const tiles = tilesAlong(trip.points, [6, 7, 8, 9, 10, 11, 12, 13, 14]), total = tiles.length;
+  let done = 0, failed = 0;
+  toast(`Saving map: 0/${total}`);
+  const worker = async () => {
+    for (let t; (t = tiles.pop());) {
+      const [z, x, y] = t.split('/');
+      try { if (!(await fetch(url.replace('{z}', z).replace('{x}', x).replace('{y}', y))).ok) failed++; } catch { failed++; }
+      if (++done % 25 === 0) toast(`Saving map: ${done}/${total}`);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker)); // the service worker stores each piece as it passes
+  toast(failed ? `Saved, but ${failed} of ${total} pieces failed (no signal?)` : 'Map along the route saved for offline ✓');
+};
+
+// --- Menu ---
+function showTrips() {
+  const trips = load('trips');
+  sheet('🕘 Trips', trips.length ? trips.map(t => listItem(t.to, [
+    new Date(t.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+    `${t.km.toFixed(1)} km`, fmtDuration(t.min * 60), `${Math.round(t.km / (t.min / 60))} km/h average`,
+  ].join(' · '))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')]);
+}
+$('#menu').onclick = () => sheet('Drum', [
+  listItem('🕘 Trips', `${load('trips').length} saved`, showTrips),
+  listItem('🔑 TomTom key', localStorage.tomtomKey ? 'Set' : 'Not set yet', () => { $('#sheet').close(); askKey(); }),
+]);
 
 // Keep the screen on while a route is active (needed: web apps lose GPS when the screen locks).
 async function keepAwake() {

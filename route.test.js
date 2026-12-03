@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { routeFeatures, fmtDuration, fmtDistance, spokenDistance, cumulative, locate } from './route.js';
+import { routeFeatures, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance, incidentText, incidentIcon, closedPasses, tilesAlong } from './route.js';
 
 const pts = [0, 1, 2, 3, 4].map(i => ({ latitude: 45 + i, longitude: 25 + i }));
 
@@ -48,4 +48,28 @@ test('a road used twice matches the pass we are on', () => {
   const cum = cumulative(out);
   assert.equal(locate(out, cum, { latitude: 46, longitude: 23.605 }, 0).index, 0);
   assert.equal(locate(out, cum, { latitude: 46, longitude: 23.605 }, 3).index, 3);
+});
+
+test('incident names', () => {
+  assert.equal(incidentText({ simpleCategory: 'JAM' }), 'Traffic jam');
+  assert.equal(incidentText({ simpleCategory: 'JAM', tec: { causes: [{ mainCauseCode: 2 }] } }), 'Accident');
+  assert.equal(incidentText({ simpleCategory: 'OTHER' }), 'Incident');
+  assert.equal(incidentIcon({ simpleCategory: 'ROAD_WORK' }), '🚧');
+});
+
+test('closed mountain passes', () => {
+  const overBalea = [{ latitude: 45.60, longitude: 24.61 }, { latitude: 45.6035, longitude: 24.6172 }];
+  assert.deepEqual(closedPasses(overBalea, new Date(2026, 11, 3)).map(p => p.name), ['Transfăgărășan']);
+  assert.equal(closedPasses(overBalea, new Date(2026, 6, 15)).length, 0); // July: open
+  assert.equal(closedPasses([{ latitude: 46.77, longitude: 23.6 }], new Date(2026, 11, 3)).length, 0);
+});
+
+test('tiles along a route', () => {
+  const cluj = [{ latitude: 46.77, longitude: 23.6 }];
+  assert.deepEqual(tilesAlong(cluj, [10], 0), ['10/579/361']);
+  assert.equal(tilesAlong(cluj, [10, 11]).length, 18);
+});
+
+test('distance', () => {
+  assert.ok(Math.abs(distance({ latitude: 46, longitude: 23.6 }, { latitude: 46.001, longitude: 23.6 }) - 111) < 1);
 });
