@@ -300,7 +300,7 @@ muteBtn.onclick = () => {
   if (localStorage.muted) speechSynthesis.cancel();
 };
 
-// The voice only gives directions; everything else is on screen.
+// The voice only gives directions (and "Rerouting"); everything else is on screen.
 function say(text, silent = false) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-GB';
@@ -331,6 +331,7 @@ function drive(c) {
   if (at.offBy > Math.max(50, c.accuracy)) {
     if (++t.off >= 3 && Date.now() - rerouted > 20000) {
       rerouted = Date.now();
+      say('Rerouting');
       plan(false).catch(() => {}); // no signal: tried again 20 s later
     }
   } else t.off = 0;
