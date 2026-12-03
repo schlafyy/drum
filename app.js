@@ -296,6 +296,7 @@ function pick(n, fit) {
   setRoute({ type: 'FeatureCollection', features: [...alts, ...routeFeatures(points, trip.traffic).features] });
 
   markers.forEach(m => m.remove());
+  popup?.remove(); // its incident may not be on the new route
   markers = trip.traffic.filter(notable).map(x => {
     const el = document.createElement('div');
     el.className = incidentSevere(x) ? 'incident severe' : 'incident';
