@@ -27,7 +27,8 @@
   button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
   [hidden] { display: none !important; } /* panels set their own display, which would beat the hidden attribute */
-  #map { position: fixed; inset: 0; }
+  html { background: var(--cluster); } /* never a white strip if the page comes up short */
+  #map { position: fixed; inset: 0 0 calc(-1 * var(--gap, 0px)); } /* --gap: see the home-screen fix in app.js */
   .i { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
   ::selection { background: #FFB02059; color: var(--ink); }
   input { caret-color: var(--amber); }
@@ -54,7 +55,7 @@
 
   /* route card */
   /* the cluster is docked to the bottom edge like a dashboard binnacle */
-  #card { position: fixed; left: 0; right: 0; bottom: 0; padding: 16px 14px calc(env(safe-area-inset-bottom) + 12px); border-width: 1px 0 0; border-radius: 28px 28px 0 0; box-shadow: 0 -6px 24px #0a0f1a59; }
+  #card { position: fixed; left: 0; right: 0; bottom: calc(-1 * var(--gap, 0px)); padding: 16px 14px calc(env(safe-area-inset-bottom) + 12px); border-width: 1px 0 0; border-radius: 28px 28px 0 0; box-shadow: 0 -6px 24px #0a0f1a59; }
   #gauges { display: grid; grid-template-columns: 1.2fr 1fr 1fr; }
   #gauges div + div { border-left: 1px solid var(--bezel); padding-left: 12px; }
   #gauges b { display: block; font-size: 34px; line-height: 1; }
