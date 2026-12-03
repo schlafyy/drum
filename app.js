@@ -73,6 +73,13 @@ for (const el of [card, $('#rb')]) { // panel heights, for the map controls and 
 }
 
 geo.on('geolocate', p => sim || onFix(p)); // while simulating, real GPS is ignored
+// While driving, the locate button re-centres on the car: its own follow mode would pull the camera to the real phone
+// on every GPS update (in Debug, away from the pretend car), and drive() takes the camera back from it below.
+geo.on('trackuserlocationstart', () => {
+  if (!driving) return;
+  following = true;
+  document.body.classList.remove('free');
+});
 function onFix(p) {
   const c = p.coords, now = Date.now();
   if (!here) setTimeout(checkNight); // first position: day or night where you are
@@ -699,6 +706,7 @@ function drive(c) {
   }
   if (left < 100) log.arrived = true;
 
+  if (following && document.querySelector('.maplibregl-ctrl-geolocate-active')) map.jumpTo({ center: map.getCenter() }); // ends the locate button's follow mode
   if (following) map.easeTo({
     center: [c.longitude, c.latitude],
     bearing: c.speed > 2 && Number.isFinite(c.heading) ? c.heading : map.getBearing(),
