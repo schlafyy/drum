@@ -13,7 +13,7 @@ const keep = (k, v) => (localStorage[k] = JSON.stringify(v));
 
 // --- Map (dark style when the iPhone is in dark mode, e.g. "Automatic" switches at sunset) ---
 const dark = matchMedia('(prefers-color-scheme: dark)');
-const styleUrl = () => `https://tiles.openfreemap.org/styles/${dark.matches ? 'dark' : 'liberty'}`;
+const styleUrl = () => `https://tiles.openfreemap.org/styles/${dark.matches ? 'fiord' : 'liberty'}`;
 const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6 }); // Romania
 dark.addEventListener('change', () => map.setStyle(styleUrl(), { diff: false }));
 
