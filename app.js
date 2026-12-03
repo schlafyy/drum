@@ -2,19 +2,21 @@ import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
   sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
+  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
 const REFRESH_MS = 5 * 60 * 1000; // re-check traffic every 5 minutes while driving
-const ROUTE_PARAMS = `traffic=true&sectionType=traffic&sectionType=speedLimit&instructionsType=text&language=${LANG}`;
+const ROUTE_PARAMS = `traffic=true&sectionType=traffic&sectionType=speedLimit&sectionType=lanes&instructionsType=text&language=${LANG}`;
 const $ = s => document.querySelector(s);
 const q = $('#q'), results = $('#results'), card = $('#card');
 const load = k => JSON.parse(localStorage[k] || '[]');
 const keep = (k, v) => (localStorage[k] = JSON.stringify(v));
 const seenCounties = () => JSON.parse(localStorage.counties || '{}'); // county -> first visit time
-let TOWNS = [], COUNTIES = [];
+let TOWNS = [], COUNTIES = [], CAMERAS = [];
 fetch('data/towns.json').then(r => r.json()).then(t => (TOWNS = t)).catch(() => {});
 fetch('data/counties.json').then(r => r.json()).then(c => (COUNTIES = c)).catch(() => {});
+fetch('data/cameras.json').then(r => r.json()).then(c => (CAMERAS = c)).catch(() => {});
 // An icon from the sprite in index.html.
 function icon(name, cls = '') {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
@@ -25,12 +27,18 @@ function icon(name, cls = '') {
   return svg;
 }
 
-// --- Map (dark style when the iPhone is in dark mode, e.g. "Automatic" switches at sunset) ---
+// --- Map: the night style from sunset to sunrise where you are (the phone's dark mode until we have a position) ---
 const dark = matchMedia('(prefers-color-scheme: dark)');
-const styleUrl = () => `https://tiles.openfreemap.org/styles/${dark.matches ? 'fiord' : 'liberty'}`;
+let night = dark.matches;
+const styleUrl = () => `https://tiles.openfreemap.org/styles/${night ? 'fiord' : 'liberty'}`;
 const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6, attributionControl: { compact: true,
-  customAttribution: 'Towns: GeoNames (CC BY). Counties: geoBoundaries (CC BY). Altitude: Open-Meteo' } }); // Romania
-dark.addEventListener('change', () => map.setStyle(styleUrl(), { diff: false }));
+  customAttribution: 'Towns: GeoNames (CC BY). Counties: geoBoundaries (CC BY). Altitude and weather: Open-Meteo. Speed cameras: OpenStreetMap contributors' } }); // Romania
+function checkNight() {
+  const now = here ? !sunUp(Date.now(), here.latitude, here.longitude) : dark.matches;
+  if (now !== night) { night = now; map.setStyle(styleUrl(), { diff: false }); }
+}
+dark.addEventListener('change', checkNight);
+setInterval(checkNight, 5 * 60 * 1000);
 
 const geo = new maplibregl.GeolocateControl({
   trackUserLocation: true,
@@ -62,7 +70,9 @@ for (const el of [card, $('#rb')]) { // panel heights, for the map controls and 
 
 geo.on('geolocate', p => {
   const c = p.coords, now = Date.now();
+  if (!here) setTimeout(checkNight); // first position: day or night where you are
   here = c;
+  rec?.fixes.push([now, +c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(c.accuracy), c.speed == null ? null : +c.speed.toFixed(1), c.heading == null ? null : Math.round(c.heading)]);
   if (log && c.accuracy < 30 && (c.speed ?? 1) > 1) { // trip log: count only real movement, not GPS jitter
     if (log.last) log.m += distance(log.last, c);
     log.last = c;
@@ -240,6 +250,7 @@ async function plan(fit) {
   const locs = [[from.latitude, from.longitude], ...[...stops, dest].map(p => [p.lat, p.lon])].join(':');
   const data = await api(`routing/1/calculateRoute/${locs}/json?${ROUTE_PARAMS}${heading}${fit ? '&maxAlternatives=2' : ''}`);
   if (!dest) return; // ended while waiting
+  rec?.routes.push([Date.now(), 'plan', data]);
   choices = data.routes;
   pick(0, fit);
 }
@@ -258,6 +269,7 @@ async function refresh() {
     return plan(false); // TomTom couldn't rebuild our route: plan a fresh one instead
   }
   if (!dest) return;
+  rec?.routes.push([Date.now(), 'refresh', data]);
   const [mine, better] = data.routes;
   choices = [mine];
   pick(0, false);
@@ -279,6 +291,8 @@ function pick(n, fit) {
     total: s.lengthInMeters, time: s.travelTimeInSeconds, delay: s.trafficDelayInSeconds,
     traffic: sections.filter(x => x.sectionType === 'TRAFFIC'),
     limits: sections.filter(x => x.sectionType === 'SPEED_LIMIT'),
+    lanes: sections.filter(x => x.sectionType === 'LANES'),
+    cameras: [], weather: [], arrivalWx: null,
     legEnds: r.legs.slice(0, -1).map(l => (legEnd += l.summary.lengthInMeters)), // where each stop is
     passes: closedPasses(points, new Date()),
     alt: null,
@@ -309,9 +323,12 @@ function pick(n, fit) {
     return new maplibregl.Marker({ element: el }).setLngLat([p.longitude, p.latitude]).addTo(map);
   });
 
+  trip.cameras = camerasAlong(points, trip.cum, CAMERAS);
   showTrip(trip.total, trip.time);
   drawAlt();
   elevation(trip);
+  weather(trip);
+  lpgPrice().then(() => !driving && trip && showTrip(trip.total, trip.time)).catch(() => {});
   $('#warn').replaceChildren(...trip.passes.flatMap((p, k) => [k ? '\n' : '', icon('alert'), `${p.name}: ${p.note}`]));
   $('#choices').replaceChildren(...(choices.length > 1 ? choices.map((c, k) => {
     const b = document.createElement('button');
@@ -363,6 +380,9 @@ function showTrip(metres, seconds) {
     trip.delay >= 60 ? [`+${fmtDuration(trip.delay)} in traffic`, 'late'] : ['No traffic delays'],
     jams && [`${jams} slowdown${jams > 1 ? 's' : ''}`],
     stops.length && [`${stops.length} stop${stops.length > 1 ? 's' : ''}`],
+    tripCost(metres) && [`≈ ${tripCost(metres)} lei on LPG`],
+    trip.arrivalWx && [trip.arrivalWx],
+    trip.weather[0] && [wxText(trip.weather[0]), 'late'],
   ].filter(Boolean);
   $('#info').replaceChildren(...facts.map(([text, cls]) => {
     const span = document.createElement('span');
@@ -390,6 +410,40 @@ async function elevation(t) {
     if (trip === t && Array.isArray(e)) { t.alt = e; drawAlt(); }
   } catch {}
 }
+// Weather along the route (Open-Meteo, free, no key): the forecast for when you'll be at each point.
+const WX = { rain: 'Rain', snow: 'Snow', fog: 'Fog', storm: 'Thunderstorm' };
+const wxText = w => `${WX[w.kind]} ${w.town ? `near ${w.town} ` : ''}around ${new Date(w.eta).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+async function weather(t) {
+  const s = sampleAlong(t.points, t.cum, Math.min(20, Math.max(2, Math.ceil(t.total / 25000)))); // about every 25 km
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.map(p => p.latitude.toFixed(3))}&longitude=${s.map(p => p.longitude.toFixed(3))}&hourly=temperature_2m,weather_code,visibility&forecast_days=2&timezone=GMT`);
+    const all = [(await res.json())].flat();
+    if (trip !== t || all.length !== s.length || !all[0]?.hourly) return;
+    const samples = all.map((f, k) => {
+      const at = t.total * k / (s.length - 1), eta = t.at + t.time * 1000 * k / (s.length - 1);
+      const h = Math.max(0, f.hourly.time.findIndex(x => Date.parse(`${x}Z`) > eta) - 1); // the hour you'll be there
+      return { at, eta, code: f.hourly.weather_code[h], vis: f.hourly.visibility?.[h] ?? Infinity, temp: f.hourly.temperature_2m[h], p: s[k] };
+    });
+    t.weather = weatherEvents(samples).map(w => ({ ...w, town: nearestTown(w.p) }));
+    const end = samples.at(-1);
+    t.arrivalWx = `${dest.name.split(',')[0]} ${Math.round(end.temp)}°${wxKind(end.code, end.vis) ? `, ${WX[wxKind(end.code, end.vis)].toLowerCase()}` : ''}`;
+    if (!driving) showTrip(t.total, t.time);
+  } catch {}
+}
+
+// Trip cost on LPG: your car's use (Menu, Car) times today's LPG price around you.
+const car = () => JSON.parse(localStorage.car || '{}');
+function tripCost(metres) {
+  const { lpg } = car(), price = JSON.parse(localStorage.lpgPrice || 'null')?.v;
+  return lpg && price ? Math.round(metres / 1000 * lpg / 100 * price) : 0;
+}
+async function lpgPrice() {
+  const old = JSON.parse(localStorage.lpgPrice || 'null');
+  if (!car().lpg || !here || (old && Date.now() - old.t < 12 * 3600e3)) return;
+  const prices = (await gasAround(here, LPG)).map(s => s.price).filter(Boolean).sort((a, b) => a - b);
+  if (prices.length) localStorage.lpgPrice = JSON.stringify({ v: prices[Math.floor(prices.length / 2)], t: Date.now() }); // the middle price nearby
+}
+
 function drawAlt() {
   const e = trip?.alt, lo = e && Math.min(...e), hi = e && Math.max(...e);
   $('#alt').hidden = !e || hi - lo < 100; // flat route: keep the space for the map
@@ -489,6 +543,8 @@ $('#go').onclick = () => {
   log = { start: Date.now(), m: 0, last: null, to: dest.name, top: 0, since: Date.now(), stillSince: null,
     eta: Date.now() + trip.time * 1000, counties: new Set(), fresh: new Set(), arrived: false,
     stages: [], stage: { from: (here && nearestTown(here)) || 'Start', m: 0, t: Date.now() } };
+  rec = localStorage.rec ? { app: 'Drum', started: Date.now(), dest, stops: [...stops], fixes: [], routes: choices.map(c => [Date.now(), 'chosen', { routes: [c] }]).slice(chosen, chosen + 1) } : null;
+  if (rec) recTimer = setInterval(saveRec, 60000);
   $('#odo').replaceChildren();
   setOdo($('#odo'), 0);
   if (here) visitCounty(here);
@@ -547,8 +603,35 @@ function drive(c) {
   lamp.querySelector('use').setAttribute('href', `#i-${inc ? incidentIcon(inc.x) : 'car'}`);
   lamp.querySelector('span').textContent = inc ? (inc.d > 0 ? fmtDistance(inc.d) : 'here') : ''; // the icon says what it is
   lamp.title = inc ? incidentText(inc.x) : '';
+  lamp.dataset.d = inc?.d ?? 0;
   lamp.onclick = inc ? () => toast(`${incidentText(inc.x)}: ${facts(inc.x).join(', ')}`) : null;
-  $('#lbreak').classList.toggle('on', Date.now() - log.since > BREAK_AFTER);
+  const driven = Date.now() - log.since;
+  $('#lbreak').classList.toggle('on', driven > BREAK_AFTER);
+  $('#lbreak span').textContent = `${Math.floor(driven / 3600e3)}:${String(Math.floor(driven / 60e3) % 60).padStart(2, '0')}`; // driving without a break
+
+  const cam = t.cameras.map(x => ({ ...x, d: x.at - at.along })).find(x => x.d > -30 && x.d < 1500);
+  const lcam = $('#lcam');
+  lcam.classList.toggle('on', !!cam);
+  lcam.querySelector('span').textContent = cam ? (cam.d > 30 ? fmtDistance(cam.d) : 'here') : '';
+  lcam.dataset.d = cam?.d ?? 0;
+  lcam.title = cam ? `Speed camera${cam.limit ? `, limit ${cam.limit} km/h` : ''}` : '';
+  lcam.onclick = cam ? () => toast(lcam.title) : null;
+  if (cam && cam.d < Math.max(300, v * 20) && cam.d > 50 && !t.spoken.has(`cam${Math.round(cam.at)}`)) {
+    t.spoken.add(`cam${Math.round(cam.at)}`);
+    say('Speed camera');
+  }
+
+  const wx = t.weather.find(w => w.at > at.along - 2000 && w.eta - Date.now() < 30 * 60e3); // within ~30 min of driving
+  const lwx = $('#lwx');
+  lwx.classList.toggle('on', !!wx);
+  if (wx) {
+    lwx.querySelector('use').setAttribute('href', `#i-${wx.kind}`);
+    lwx.querySelector('span').textContent = wx.at > at.along ? fmtDistance(wx.at - at.along) : 'now';
+    lwx.title = wxText(wx);
+    lwx.dataset.d = wx.at - at.along;
+    lwx.onclick = () => toast(wxText(wx));
+  }
+  fitLamps();
 
   // Turn-by-turn.
   const step = t.steps.find(x => x.routeOffsetInMeters > at.along);
@@ -563,7 +646,11 @@ function drive(c) {
     $('#nmsg').textContent = step.message;
     $('#nshields').replaceChildren(...shields(step.roadNumbers));
     $('#tulip').innerHTML = tulip(step.maneuver);
-    $('#then').hidden = !after;
+    // Lane arrows for this junction, in place of the "then" row, in the last 1.5 km before it.
+    const lanes = dist < 1500 && t.lanes.filter(x => t.cum[x.startPointIndex] > at.along - 20 && t.cum[x.startPointIndex] < step.routeOffsetInMeters + 50).at(-1);
+    $('#lanes').hidden = !lanes;
+    if (lanes) $('#lanes').innerHTML = lanes.lanes.map(laneSvg).join('');
+    $('#then').hidden = !after || !!lanes;
     if (after) {
       $('#tdist').textContent = fmtDistance(after.routeOffsetInMeters - step.routeOffsetInMeters);
       $('#tulip2').innerHTML = tulip(after.maneuver);
@@ -584,7 +671,7 @@ function drive(c) {
     $('#nmsg').textContent = dest.name;
     $('#nshields').replaceChildren();
     $('#tulip').innerHTML = tulip('ARRIVE');
-    $('#then').hidden = true;
+    $('#then').hidden = $('#lanes').hidden = true;
   }
   if (left < 100) log.arrived = true;
 
@@ -596,6 +683,19 @@ function drive(c) {
     padding: camPadding(), // puts you low between the panels, road ahead visible
     duration: 900,
   });
+}
+
+// Too many lamps for the row: the altitude goes first, then the farthest lamps keep only their icon.
+function fitLamps() {
+  const row = $('#lamps'), lamps = [...row.querySelectorAll('.lamp.on')].sort((a, b) => (+a.dataset.d || 0) - (+b.dataset.d || 0));
+  row.classList.remove('tight');
+  lamps.forEach(l => l.classList.remove('short'));
+  if (row.scrollWidth <= row.clientWidth) return;
+  row.classList.add('tight');
+  for (const l of lamps.slice(1).reverse()) {
+    if (row.scrollWidth <= row.clientWidth) break;
+    l.classList.add('short');
+  }
 }
 
 function camPadding() {
@@ -622,9 +722,11 @@ $('#clear').onclick = () => {
     endStage(log.arrived ? log.to : (here && nearestTown(here)) || 'End');
     const end = Date.now();
     done = { to: log.to, date: log.start, end, km: log.m / 1000, min: (end - log.start) / 60000, top: Math.round(log.top),
-      counties: [...log.counties], fresh: [...log.fresh], stages: log.stages, arrived: log.arrived, eta: log.eta, altMax: log.altMax };
+      counties: [...log.counties], fresh: [...log.fresh], stages: log.stages, arrived: log.arrived, eta: log.eta, altMax: log.altMax,
+      cost: tripCost(log.m) };
     keep('trips', [done, ...load('trips')].slice(0, 100));
   }
+  if (rec) { saveRec(); clearInterval(recTimer); rec = null; }
   log = dest = trip = null;
   stops = [];
   choices = [];
@@ -675,6 +777,7 @@ function summary(t) {
   const foot = [
     t.top > 5 && `Top ${t.top} km/h`,
     t.altMax && `highest point ${t.altMax} m`,
+    t.cost && `LPG ≈ ${t.cost} lei`,
   ].filter(Boolean).join(', ');
   const counties = t.counties?.length && `Counties: ${t.counties.map(c => (t.fresh?.includes(c) ? `${c} (new)` : c)).join(', ')}`;
   sheet('Time card', [
@@ -747,9 +850,10 @@ $('#fuel').onclick = async () => {
     all.set(s.id, had);
   }));
   const found = fuelAhead([...all.values()], trip.points, trip.cum, trip.i);
-  const lei = v => `${v.toFixed(2)} lei`;
+  const lei = v => `${v.toFixed(2)} lei`, cheapest = Math.min(...found.map(s => s.lpg));
+  if (found.length) localStorage.lpgPrice = JSON.stringify({ v: found.map(s => s.lpg).sort((a, b) => a - b)[Math.floor(found.length / 2)], t: Date.now() });
   sheet('Petrol and LPG ahead', found.length ? found.map(s => listItem(
-    s.brand,
+    found.length > 1 && s.lpg === cheapest ? [s.brand, ' ', Object.assign(document.createElement('small'), { textContent: 'cheapest LPG', className: 'cheap' })] : s.brand,
     [`In ${fmtDistance(s.ahead)}`, s.offBy > 300 && `${fmtDistance(s.offBy)} off the route`, `petrol ${lei(s.petrol)}`, `LPG ${lei(s.lpg)}`, s.addr].filter(Boolean).join(', '),
     () => addStop({ name: `${s.brand}, ${s.addr || 'fuel'}`, lat: s.lat, lon: s.lon }),
   )) : [listItem('No station with both petrol and LPG', 'None within 2 km of your route in the next 50 km')]);
@@ -783,10 +887,45 @@ function showTrips() {
     `${t.km.toFixed(1)} km`, fmtDuration(t.min * 60), `${Math.round(t.km / (t.min / 60))} km/h average`,
   ].join(', '), t.stages && (() => summary(t)))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')])]);
 }
-$('#menu').onclick = () => sheet('Drum', [
+function setCar() {
+  const ask = (what, now) => {
+    const v = parseFloat(prompt(`${what} use, litres per 100 km:`, now ?? '')?.replace(',', '.'));
+    return v > 0 && v < 40 ? v : now;
+  };
+  const c = car();
+  localStorage.car = JSON.stringify({ lpg: ask('LPG', c.lpg), petrol: ask('Petrol', c.petrol) });
+  if (trip && !driving) showTrip(trip.total, trip.time);
+  $('#menu').onclick();
+}
+const carText = () => (car().lpg ? `LPG ${car().lpg} L, petrol ${car().petrol ?? '?'} L per 100 km` : 'Add your fuel use for trip costs');
+
+// Drive recorder: GPS fixes and TomTom's routes during a drive, to replay it on a computer and fix what went wrong.
+let rec = null, recTimer = null;
+async function saveRec() {
+  if (!rec) return;
+  const body = JSON.stringify(rec); // now: End clears rec while we wait for the cache
+  try { await (await caches.open('drum-rec')).put('last-drive.json', new Response(body, { headers: { 'Content-Type': 'application/json' } })); } catch {}
+}
+let recFile = null; // loaded when the menu opens: iPhone only allows sharing right after a tap, with no waiting in between
+async function loadRec() {
+  const res = await (await caches.open('drum-rec')).match('last-drive.json').catch(() => null);
+  recFile = res ? new File([await res.blob()], `drum-drive-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' }) : null;
+}
+function sendRec() {
+  if (!recFile) return toast('No drive recorded yet');
+  if (navigator.canShare?.({ files: [recFile] })) return navigator.share({ files: [recFile] }).catch(() => {});
+  Object.assign(document.createElement('a'), { href: URL.createObjectURL(recFile), download: recFile.name }).click();
+}
+$('#menu').onclick = () => (loadRec(), sheet('Drum', [
   listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),
+  listItem([icon('car', 'lead'), 'Car'], carText(), setCar),
+  listItem([icon('rec', 'lead'), 'Record my drives'], localStorage.rec ? 'On: the next drives are recorded' : 'Off', () => {
+    if (localStorage.rec) delete localStorage.rec; else localStorage.rec = '1';
+    $('#menu').onclick();
+  }),
+  listItem([icon('share', 'lead'), 'Send last drive'], 'As a file, to replay on a computer', sendRec),
   listItem([icon('key', 'lead'), 'TomTom key'], localStorage.tomtomKey ? 'Added' : 'Not added yet', () => { $('#sheet').close(); askKey(); }),
-]);
+]));
 
 // Keep the screen on while a route is active (needed: web apps lose GPS when the screen locks).
 async function keepAwake() {

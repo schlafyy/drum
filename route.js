@@ -182,3 +182,65 @@ export function fuelAhead(stations, points, cum, from, near = 2000) {
     .map(s => ({ ...s, ahead: s.along - cum[from] }))
     .sort((a, b) => a.ahead - b.ahead);
 }
+
+// Lane arrows for one lane (TomTom LANES section), as SVG markup in a 24x32 box.
+// Directions: STRAIGHT, (SLIGHT_|SHARP_)RIGHT/LEFT, RIGHT_U_TURN, LEFT_U_TURN.
+const LANE_ANGLE = { STRAIGHT: 0, SLIGHT_RIGHT: 45, RIGHT: 90, SHARP_RIGHT: 135, SLIGHT_LEFT: -45, LEFT: -90, SHARP_LEFT: -135 };
+export function laneSvg(lane) {
+  const head = (x, y, a) => { // arrow head pointing along angle a (0 = up)
+    const r = a * Math.PI / 180, p = (dx, dy) => `${(x + dx * Math.cos(r) - dy * Math.sin(r)).toFixed(1)},${(y + dx * Math.sin(r) + dy * Math.cos(r)).toFixed(1)}`;
+    return `<path class="lh" d="M${p(0, -4)}L${p(4, 2)}L${p(-4, 2)}Z"/>`;
+  };
+  const arrows = (lane.directions ?? []).map(d => {
+    if (d.endsWith('U_TURN')) {
+      const s = d.startsWith('RIGHT') ? 1 : -1;
+      return `<path class="ls" d="M12 30V12a${4},${4} 0 0 ${s > 0 ? 1 : 0} ${8 * s},0v6"/>${head(12 + 8 * s, 21, 180)}`;
+    }
+    const a = LANE_ANGLE[d] ?? 0, r = a * Math.PI / 180, x = 12 + 9 * Math.sin(r), y = 14 - 9 * Math.cos(r);
+    return `<path class="ls" d="M12 30V14L${x.toFixed(1)},${y.toFixed(1)}"/>${head(x, y, a)}`;
+  });
+  return `<svg viewBox="0 0 24 32" class="lane${lane.follow ? ' go' : ''}" aria-hidden="true">${arrows.join('')}</svg>`;
+}
+
+// Weather: what a WMO weather code (plus visibility in m) means for a driver, or null if nothing to warn about.
+export function wxKind(code, vis = Infinity) {
+  if (code >= 95) return 'storm';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+  if (code === 45 || code === 48 || vis < 1000) return 'fog';
+  return null;
+}
+// Samples along the route [{ at, eta, code, vis, ... }] in order -> the start of each stretch of bad weather.
+export function weatherEvents(samples) {
+  const out = [];
+  let last = null;
+  for (const s of samples) {
+    const kind = wxKind(s.code, s.vis);
+    if (kind && kind !== last) out.push({ ...s, kind });
+    last = kind;
+  }
+  return out;
+}
+
+// Speed cameras on the route: [{ at, limit }] with `at` = metres along the route. `cams` is [[lat, lon, limit], ...].
+export function camerasAlong(points, cum, cams, near = 40) {
+  if (points.length < 2) return [];
+  const lats = points.map(p => p.latitude), lons = points.map(p => p.longitude), pad = 0.01;
+  const [s, n, w, e] = [Math.min(...lats) - pad, Math.max(...lats) + pad, Math.min(...lons) - pad, Math.max(...lons) + pad];
+  return cams.filter(([lat, lon]) => lat > s && lat < n && lon > w && lon < e)
+    .map(([lat, lon, limit]) => ({ ...locate(points, cum, { latitude: lat, longitude: lon }), limit }))
+    .filter(c => c.offBy < near)
+    .map(({ along, limit }) => ({ at: along, limit }))
+    .sort((a, b) => a.at - b.at);
+}
+
+// Is the sun up (above the horizon, refraction included) at this time and place? For the day/night map.
+export function sunUp(date, lat, lon) {
+  const rad = Math.PI / 180, d = date / 864e5 - 10957.5; // days since 2000-01-01 12:00 UTC
+  const g = (357.529 + 0.98560028 * d) * rad, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, ob = (23.439 - 0.00000036 * d) * rad;
+  const ra = Math.atan2(Math.cos(ob) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(ob) * Math.sin(L));
+  const gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24;
+  const ha = (gmst * 15 + lon) * rad - ra;
+  return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) > -0.833 * rad;
+}

@@ -140,3 +140,34 @@ test('fuel stations ahead that sell both fuels', () => {
   ], pts, cum, 10).map(s => s.id);
   assert.deepEqual(got, ['near', 'far']);
 });
+
+import { laneSvg, wxKind, weatherEvents, camerasAlong, sunUp } from './route.js';
+test('lane arrows', () => {
+  const go = laneSvg({ directions: ['STRAIGHT', 'RIGHT'], follow: 'RIGHT' });
+  assert.match(go, /class="lane go"/);
+  assert.equal((go.match(/class="lh"/g) ?? []).length, 2);
+  assert.match(laneSvg({ directions: ['LEFT_U_TURN'] }), /class="lane"/);
+});
+test('weather kinds and events along the route', () => {
+  assert.equal(wxKind(0), null);
+  assert.equal(wxKind(3, 500), 'fog');
+  assert.equal(wxKind(63), 'rain');
+  assert.equal(wxKind(75), 'snow');
+  assert.equal(wxKind(96), 'storm');
+  const ev = weatherEvents([{ at: 0, code: 0 }, { at: 1, code: 61 }, { at: 2, code: 63 }, { at: 3, code: 0 }, { at: 4, code: 73 }]);
+  assert.deepEqual(ev.map(e => [e.at, e.kind]), [[1, 'rain'], [4, 'snow']]);
+});
+test('speed cameras on the route', () => {
+  const road = Array.from({ length: 11 }, (_, i) => ({ latitude: 46, longitude: 23 + i * 0.01 }));
+  const got = camerasAlong(road, cumulative(road), [[46.0001, 23.055, 50], [46.01, 23.03, 70], [47, 25, 90]]);
+  assert.equal(got.length, 1);
+  assert.equal(got[0].limit, 50);
+  assert.ok(Math.abs(got[0].at - 4270) < 100, String(got[0].at));
+});
+test('sun up or down in Cluj', () => {
+  assert.equal(sunUp(Date.UTC(2026, 11, 3, 10), 46.77, 23.6), true);   // noon local
+  assert.equal(sunUp(Date.UTC(2026, 11, 3, 14), 46.77, 23.6), true);   // 16:00, sun sets ~16:35
+  assert.equal(sunUp(Date.UTC(2026, 11, 3, 15, 15), 46.77, 23.6), false);
+  assert.equal(sunUp(Date.UTC(2026, 11, 3, 21), 46.77, 23.6), false);
+  assert.equal(sunUp(Date.UTC(2026, 5, 21, 3), 46.77, 23.6), true);    // June, 06:00 local
+});

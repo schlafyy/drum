@@ -163,7 +163,7 @@ components:
 
 Drum is a car's instrument cluster laid over the map. A binnacle is docked to the bottom edge of the screen, a rally roadbook to the top, and between them the map is the windscreen. Everything Drum draws is a dark, backlit instrument: a needle-style speed dial, a rolling odometer with a silver tenths wheel, tell-tale lamps that light up only when something needs you, and keys that press down like physical buttons.
 
-The phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that moves unless a value changed. Panels stay dark day and night; only the map switches (OpenFreeMap "liberty" by day, "fiord" when the iPhone is in dark mode). The user found the near-black "dark" map too dark, so dark stays a blue-grey, never black.
+The phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that moves unless a value changed. Panels stay dark day and night; only the map switches (OpenFreeMap "liberty" by day, "fiord" from sunset to sunrise where you are, worked out from your position; the iPhone's dark mode decides only until there is a position). The user found the near-black "dark" map too dark, so dark stays a blue-grey, never black.
 
 The design was chosen by mixing three explored directions: the Odometer's colours and dashboard, the Roadbook's top card (this turn and the next, with tulip diagrams and "at km" odometer readings), and the Signpost's list of towns ahead.
 
@@ -232,7 +232,7 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 
 Phone-only, portrait, built around a mounted iPhone (tested at 390×844 and 375×667).
 
-- **Planning:** search and menu float at the top. The binnacle at the bottom holds the gauges, the facts line, pass warnings, the altitude profile, route chips and the keys.
+- **Planning:** search and menu float at the top. The binnacle at the bottom holds the gauges, the facts line (traffic delay, slowdowns, stops, LPG cost, the weather at arrival, and the first bad weather on the way in amber), pass warnings, the altitude profile, route chips and the keys.
 - **Driving:** the roadbook is docked to the top edge with this turn and the next. The binnacle is docked to the bottom with, in order: the dial and trip computer (odometer, average, lamps and the current altitude as a number); the destination line; the keys.
 - The camera puts you just over halfway down the gap between the two panels, so you can see the road ahead. Map controls sit just above the binnacle (`--card-h`).
 - Short screens (720px tall or less) drop the roadbook's "then" row.
@@ -266,6 +266,7 @@ Solid and tactile, sized for a thumb in a moving car.
 A rally roadbook docked at the top: a grid of cells split by Bezel lines.
 - **This turn:** distance in Turn amber with a smaller unit; "at km 38.7" underneath (the odometer reading where the turn comes); a tulip diagram; the instruction with road shields.
 - **Then:** the turn after, in Label Grey: "then 4.2 km", a smaller tulip, the message.
+- **Lanes:** in the last 1.5 km before a junction with lane data, the then-row gives way to the lanes, left to right, split by dashed Bezel lines like road markings. Lanes to use are Dial White arrows; the others are Label Grey at 45%.
 - **Tulip:** you enter from the dot at the bottom and leave along the arrow. Turns show the road you leave as a faint stub, roundabouts a ring, U-turns a hook, arrival an amber ring.
 
 ### Speed dial (signature)
@@ -275,7 +276,12 @@ A 140px arc from 0 to 140 km/h on a Bezel track. The arc fills amber up to your 
 Five wheels in a Gauge Black recess: four km digits on black wheels, then the tenths on a silver wheel. Wheels roll forward when a digit changes (0.5s ease-out; off under reduced motion). The same odometer opens the trip summary.
 
 ### Tell-tale lamps
-Dark until lit. The traffic lamp lights amber (red if severe) within 10 km of an incident, showing the incident's icon and the distance. The break lamp (a cup) lights after 2 hours of driving without a 10-minute stop.
+Invisible until lit, like a car's warning lights; each shows an icon and a distance, and a tap says more.
+- **Traffic:** amber (red if severe) within 10 km of an incident, with the incident's icon.
+- **Speed camera:** within 1.5 km of a fixed camera on the route (OpenStreetMap data); the voice says "Speed camera" once.
+- **Weather:** rain, snow, fog or thunderstorm icon when the forecast for the road you'll reach within ~30 minutes is bad.
+- **Break:** a cup with the driving time ("2:05") after 2 hours without a 10-minute stop.
+When the row is too narrow, the altitude goes first, then the farthest lamps keep only their icon.
 
 ### Altitude profile
 On the route preview: a filled Label Grey silhouette of the route's height with the highest point beside it, hidden on routes with less than 100 m of climb. While driving the silhouette is gone, to give the map room; the current altitude (read from the same profile) sits after the lamps as a mountain icon and a plain number, "427 m".
@@ -290,10 +296,10 @@ Well fill, 1.5px Bezel edge, time over km; selected has an amber edge and amber 
 - **Search:** a Cluster panel, Dial White 19px text, Label Grey placeholder "Where to?", amber caret, a Label Grey line × to clear.
 
 ### Sheets (menu, fuel, trips, trip summary)
-A Cluster dialog with list rows divided by Bezel. Trips opens with a map of Romania's 42 counties, visited ones filled amber; tapping a trip reopens its time card.
+A Cluster dialog with list rows divided by Bezel. The menu holds Trips, Car (LPG and petrol use, for trip costs), Record my drives, Send last drive and the TomTom key. The fuel list marks the cheapest LPG with a small amber "cheapest LPG". Trips opens with a map of Romania's 42 counties, visited ones filled amber; tapping a trip reopens its time card.
 
 ### Time card (signature)
-The end-of-trip summary, laid out like a rally time card in the cluster's own colours: a Cluster dialog titled "Time card" with the route and day under it in Label Grey. A table of stages (a stage ends at each stop on the route and at every break of 10 minutes or more, named after the nearest town) runs edge to edge, ruled with 2px Label Grey lines at the header and Total and 1px Bezel lines between rows; the km column is bold 20px. If you arrived, an amber rubber stamp, rotated -8 degrees in the top corner, says how early or late you were against the first estimate; it is the card's one amber value. Top speed, highest point and counties sit in one Label Grey line under the table.
+The end-of-trip summary, laid out like a rally time card in the cluster's own colours: a Cluster dialog titled "Time card" with the route and day under it in Label Grey. A table of stages (a stage ends at each stop on the route and at every break of 10 minutes or more, named after the nearest town) runs edge to edge, ruled with 2px Label Grey lines at the header and Total and 1px Bezel lines between rows; the km column is bold 20px. If you arrived, an amber rubber stamp, rotated -8 degrees in the top corner, says how early or late you were against the first estimate; it is the card's one amber value. Top speed, highest point, the trip's LPG cost and the counties sit in one Label Grey line under the table.
 
 ### Incident info bubble
 Tapping an incident badge on the map, or the lit traffic lamp, gives its details: how far ahead, how bad, how long, how much time it adds, and how fast traffic moves there. The bubble is a Cluster panel with a 14px radius and an icon title, red for severe incidents.
