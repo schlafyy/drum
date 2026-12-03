@@ -174,7 +174,7 @@ The design was chosen by mixing three explored directions: the Odometer's colour
 **Key Characteristics:**
 - A binnacle docked to the bottom edge, a roadbook docked to the top, the map between them.
 - Amber means "read this first"; red means "act now"; road shields keep their real colours.
-- Instruments behave like instruments: the dial arc fills, the odometer wheels roll forward, lamps are dark until lit.
+- Instruments behave like instruments: the dial's segments light up as the number counts, the odometer wheels roll forward, lamps are dark until lit.
 - Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.
 - The voice gives directions; everything else is shown, not spoken.
 
@@ -183,7 +183,7 @@ The design was chosen by mixing three explored directions: the Odometer's colour
 A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, and real road-sign colours where Drum copies a real sign.
 
 ### Primary
-- **Backlight Amber** (`backlight-amber`): the distance to the next turn, the arrival time, the time-left gauge, the speed arc under the limit, a lit tell-tale lamp, the selected route chip, the Go key, the focus ring and the caret. **Amber Edge** (`amber-edge`) is the pressed-down lip of the Go key only.
+- **Backlight Amber** (`backlight-amber`): the distance to the next turn, the arrival time, the time-left gauge, the lit speed segments under the limit, a lit tell-tale lamp, the selected route chip, the Go key, the focus ring and the caret. **Amber Edge** (`amber-edge`) is the pressed-down lip of the Go key only.
 
 ### Neutral
 - **Cluster** (`cluster`): every panel: the binnacle, the roadbook, search, menus and toasts.
@@ -274,7 +274,7 @@ A rally roadbook docked at the top: a grid of cells split by Bezel lines.
 - **Tulip:** you enter from the dot at the bottom and leave along the arrow. Turns show the road you leave as a faint stub, roundabouts a ring, U-turns a hook, arrival an amber ring.
 
 ### Speed dial (signature)
-A 124px-wide arc from 0 to 140 km/h on a Bezel track. The arc fills amber up to your speed, with a red tick at the limit and the real limit sign at the top right. More than 5 km/h over the limit, the arc and number turn Alarm Red. Nothing is spoken.
+A 124px-wide arc of segments that light up like an LED bar, with the real limit sign at the top right. The limit is always at the top of the arc, marked by a Dial White notch: five segments lead up to it (each a fifth of the limit), five more go past it to 1.5× the limit (Bezel-on-red tint until lit, then Alarm Red). The dark gaps between segments are the scale. With no known limit: seven 20 km/h segments from 0 to 140, no notch. The number counts 1 by 1 to each new GPS speed over 0.9s and the segments follow it (instant under reduced motion). More than 5 km/h over the limit, the number turns Alarm Red and the unit line becomes "+40 km/h". Nothing is spoken.
 
 ### Odometer
 Five wheels in a Gauge Black recess: four km digits on black wheels, then the tenths on a silver wheel. Wheels roll forward when a digit changes (0.5s ease-out; off under reduced motion). The same odometer opens the trip summary.

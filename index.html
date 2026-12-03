@@ -116,12 +116,13 @@
   #cluster { display: flex; gap: 14px; align-items: center; }
   #dial { position: relative; flex: 0 0 124px; height: 86px; }
   #dial svg { width: 124px; height: 74px; }
-  #dial .track, #arc { fill: none; stroke-width: 9; stroke-linecap: round; }
-  #dial .track { stroke: var(--bezel); } #arc { stroke: var(--amber); transition: stroke-dasharray .6s; }
-  #tick { stroke: var(--alarm); stroke-width: 4; stroke-linecap: round; }
+  /* segments light up like an LED bar: five to the limit (the notch at the top), five past it in red */
+  #segs path { fill: none; stroke: var(--bezel); stroke-width: 10; transition: stroke .15s; }
+  #segs .past { stroke: #FF4D4D33; } #segs .on { stroke: var(--amber); } #segs .on.past { stroke: var(--alarm); }
+  #notch { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; } #dial:not(.limited) #notch { display: none; }
   #speed { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 32px; line-height: 1; }
   #dial small { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; }
-  #dial.over #arc { stroke: var(--alarm); } #dial.over #speed { color: var(--alarm); }
+  #dial.over #speed, #dial.over small { color: var(--alarm); }
   #limit { position: absolute; top: -6px; right: -6px; width: 36px; height: 36px; border: 4px solid #D0021B; border-radius: 50%; background: #fff; color: #111; display: grid; place-content: center; font-size: 16px; box-sizing: border-box; }
   #limit:empty { display: none; }
   #tripc { flex: 1; min-width: 0; }
@@ -208,7 +209,7 @@
   .maplibregl-ctrl-bottom-right { bottom: calc(max(var(--card-h, 0px), env(safe-area-inset-bottom)) + 10px); }
   .maplibregl-ctrl-group { background: var(--cluster); border: 1px solid var(--bezel); border-radius: 14px; }
   .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); } /* white icons, blue stays blue */
-  @media (prefers-reduced-motion: reduce) { .odo .s, #arc { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .odo .s, #segs path { transition: none; } }
 </style>
 </head>
 <body>
@@ -256,7 +257,7 @@
   <div id="info"></div>
   <div id="cluster">
     <div id="dial">
-      <svg viewBox="0 0 140 84" aria-hidden="true"><path class="track" d="M10 76A60 60 0 0 1 130 76" pathLength="140"/><path id="arc" d="M10 76A60 60 0 0 1 130 76" pathLength="140" stroke-dasharray="0 999"/><line id="tick"/></svg>
+      <svg viewBox="0 0 140 84" aria-hidden="true"><g id="segs"></g><line id="notch" x1="70" y1="27" x2="70" y2="5"/></svg>
       <b id="speed" class="num"></b><small>km/h</small><div id="limit" class="num"></div>
     </div>
     <div id="tripc">

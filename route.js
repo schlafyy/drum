@@ -257,3 +257,14 @@ export function pointAt(points, cum, along) {
     heading: (Math.atan2((b.longitude - a.longitude) * Math.cos(a.latitude * rad), b.latitude - a.latitude) / rad + 360) % 360,
   };
 }
+
+// Speed dial segments: five lit steps up to the limit (top of the arc), five past it (to 1.5x the limit);
+// with no known limit, seven 20 km/h steps to 140. `from`: the speed that lights the segment; `past`: over the limit.
+export function dialSegments(limit) {
+  const edges = limit ? Array.from({ length: 11 }, (_, k) => k <= 5 ? limit * k / 5 : limit + limit * (k - 5) / 10)
+    : Array.from({ length: 8 }, (_, k) => k * 20);
+  const f = limit ? v => v <= limit ? v / limit / 2 : .5 + (v - limit) / limit : v => v / 140; // 0..1 along the arc
+  const pt = x => `${(70 - 60 * Math.cos(Math.PI * x)).toFixed(1)} ${(76 - 60 * Math.sin(Math.PI * x)).toFixed(1)}`;
+  const gap = .012; // the dark gaps between segments are the scale marks
+  return edges.slice(0, -1).map((a, k) => ({ from: a, past: !!limit && a >= limit, d: `M${pt(f(a) + gap)} A60 60 0 0 1 ${pt(f(edges[k + 1]) - gap)}` }));
+}

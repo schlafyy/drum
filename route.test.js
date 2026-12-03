@@ -187,3 +187,14 @@ test('the service worker is stamped with the current app files (run node stamp.m
   const sw = readFileSync(new URL('./sw.js', import.meta.url), 'utf8');
   assert.equal(sw.match(/const VERSION = '([^']*)'/)[1], appVersion(sw));
 });
+
+import { dialSegments } from './route.js';
+test('speed dial segments', () => {
+  const s = dialSegments(50);
+  assert.equal(s.length, 10);
+  assert.deepEqual(s.map(x => x.from), [0, 10, 20, 30, 40, 50, 55, 60, 65, 70]);
+  assert.deepEqual(s.map(x => x.past), [false, false, false, false, false, true, true, true, true, true]);
+  assert.ok(s[4].d.endsWith(' 69.3 16.0') || /A60 60 0 0 1 6\d\.\d 1\d\.\d$/.test(s[4].d), s[4].d); // ends just before the top
+  assert.equal(dialSegments(null).length, 7);
+  assert.ok(dialSegments(130).every(x => !x.d.includes('NaN')));
+});

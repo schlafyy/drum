@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T23:00:55.959027+00:00",
+  "generatedAt": "2026-12-03T23:13:08.765713+00:00",
   "title": "Design System: Drum",
   "extensions": {
     "colorMeta": {
@@ -418,7 +418,7 @@
     "keyCharacteristics": [
       "A binnacle docked to the bottom edge, a roadbook docked to the top, the map between them.",
       "Amber means \"read this first\"; red means \"act now\"; road shields keep their real colours.",
-      "Instruments behave like instruments: the dial arc fills, the odometer wheels roll forward, lamps are dark until lit.",
+      "Instruments behave like instruments: the dial's segments light up as the number counts, the odometer wheels roll forward, lamps are dark until lit.",
       "Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.",
       "The voice gives directions; everything else is shown, not spoken."
     ],

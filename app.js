@@ -2,7 +2,7 @@ import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
   sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
-  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt,
+  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -107,7 +107,7 @@ setInterval(() => {
   const lost = driving && performance.now() - lastFix > 12000;
   if (lost === $('#lgps').classList.contains('on')) return;
   $('#lgps').classList.toggle('on', lost);
-  if (lost) { $('#speed').textContent = '–'; setDial(null, null, false); }
+  if (lost) setDial(null, dialLimit);
   fitLamps();
 }, 2000);
 
@@ -516,15 +516,31 @@ function setOdo(el, m) {
 }
 
 // Speed dial: arc from 0 to 140 km/h, a red tick at the limit.
-function setDial(kmh, limit, over) {
-  $('#arc').setAttribute('stroke-dasharray', `${Math.min(kmh ?? 0, 140)} 999`);
-  const tick = $('#tick');
-  if (limit) {
-    const a = Math.PI * Math.min(limit, 140) / 140, x = r => 70 - r * Math.cos(a), y = r => 76 - r * Math.sin(a);
-    Object.entries({ x1: x(50), y1: y(50), x2: x(70), y2: y(70) }).forEach(([k, v]) => tick.setAttribute(k, v.toFixed(1)));
+// Speed dial: the number counts 1 by 1 to each new GPS speed (like a real needle settling), and the segments follow it.
+let dialLimit = NaN, shownKmh = null, dialAnim = 0; // NaN: differs from any limit, so the first call draws the segments
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function setDial(kmh, limit) {
+  if (limit !== dialLimit) {
+    dialLimit = limit;
+    $('#segs').innerHTML = dialSegments(limit).map(s => `<path d="${s.d}" data-from="${s.from}"${s.past ? ' class="past"' : ''}/>`).join('');
+    $('#dial').classList.toggle('limited', !!limit);
   }
-  tick.style.display = limit ? '' : 'none';
+  cancelAnimationFrame(dialAnim);
+  const from = shownKmh ?? kmh, t0 = performance.now(), ms = calm.matches || kmh == null || from == null ? 0 : 900;
+  const frame = now => {
+    const f = ms ? Math.min(1, (now - t0) / ms) : 1;
+    paintDial(kmh == null ? null : Math.round(from + (kmh - from) * f));
+    if (f < 1) dialAnim = requestAnimationFrame(frame);
+  };
+  frame(t0);
+}
+function paintDial(v) {
+  shownKmh = v;
+  const over = dialLimit && v > dialLimit + 5; // a little leeway for GPS error
+  $('#speed').textContent = v ?? '–';
+  $('#dial small').textContent = over ? `+${v - dialLimit} km/h` : 'km/h';
   $('#dial').classList.toggle('over', !!over);
+  for (const p of $('#segs').children) p.classList.toggle('on', v != null && v > +p.dataset.from);
 }
 
 const shields = nums => (nums ?? []).slice(0, 3).map(n =>
@@ -624,10 +640,8 @@ function drive(c) {
   // Speed limit, with a little leeway for GPS error.
   const kmh = c.speed != null && c.speed >= 0 ? Math.round(c.speed * 3.6) : null;
   const limit = t.limits.find(x => x.startPointIndex <= at.index && at.index < x.endPointIndex)?.maxSpeedLimitInKmh;
-  const over = limit && kmh > limit + 5;
   $('#limit').textContent = limit ?? '';
-  $('#speed').textContent = kmh ?? '–';
-  setDial(kmh, limit, over);
+  setDial(kmh, limit);
 
   // Trip computer and tell-tale lamps.
   setOdo($('#odo'), log.m);
