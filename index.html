@@ -131,11 +131,12 @@
   .odo .s { display: flex; flex-direction: column; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
   .odo .s span { height: 28px; display: grid; place-content: center; font-size: 21px; font-weight: 700; }
   #lamps { display: flex; align-items: center; gap: 6px; min-height: 34px; overflow: hidden; }
-  #elev, #avg { display: flex; align-items: baseline; gap: 3px; margin-left: 4px; white-space: nowrap; color: var(--dim); } #elev .i { width: 20px; height: 20px; align-self: center; }
+  #readouts { display: flex; gap: 14px; margin-bottom: 6px; }
+  #elev, #avg { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; color: var(--dim); } #elev .i { width: 20px; height: 20px; align-self: center; }
   #elev b, #avg b { color: var(--ink); font-size: 22px; } #elev[hidden] { display: none; }
   .lamp { display: flex; white-space: nowrap; border: 0; min-height: 30px; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 9px; background: #0b1018; color: #34435a; font-size: 15px; }
   .lamp .i { width: 20px; height: 20px; }
-  .lamp:not(.on), .lamp.short span, #lamps.tight #elev, #lamps.tighter #avg { display: none; } /* like a car's tell-tales: invisible until they have something to say */
+  .lamp:not(.on), .lamp.short span { display: none; } /* like a car's tell-tales: invisible until they have something to say */
   .lamp.on { color: var(--amber); box-shadow: inset 0 0 0 1px #FFB02055; } .lamp.on .i { filter: drop-shadow(0 0 4px #FFB020aa); }
   .lamp.on.severe { color: var(--alarm); box-shadow: inset 0 0 0 1px #FF4D4D55; } .lamp.on.severe .i { filter: drop-shadow(0 0 4px #FF4D4Daa); }
 
@@ -259,14 +260,16 @@
       <b id="speed" class="num"></b><small>km/h</small><div id="limit" class="num"></div>
     </div>
     <div id="tripc">
+      <div id="readouts">
+        <span id="elev" hidden title="Altitude"><svg class="i" aria-hidden="true"><use href="#i-peak"/></svg><b class="num"></b><small>m</small></span>
+        <span id="avg" title="Average speed"><b class="num"></b><small>km/h avg</small></span>
+      </div>
       <div id="lamps">
         <span id="lgps" class="lamp" data-d="-1" title="No GPS signal"><svg class="i" aria-hidden="true"><use href="#i-nogps"/></svg><span>No GPS</span></span>
         <button id="linc" class="lamp" aria-label="Traffic ahead"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><span></span></button>
         <button id="lcam" class="lamp" aria-label="Speed camera ahead"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg><span></span></button>
         <button id="lwx" class="lamp" aria-label="Weather ahead"><svg class="i" aria-hidden="true"><use href="#i-rain"/></svg><span></span></button>
         <span id="lbreak" class="lamp" title="Time for a break"><svg class="i" aria-hidden="true"><use href="#i-coffee"/></svg><span></span></span>
-        <span id="elev" hidden title="Altitude"><svg class="i" aria-hidden="true"><use href="#i-peak"/></svg><b class="num"></b><small>m</small></span>
-        <span id="avg" title="Average speed"><b class="num"></b><small>km/h avg</small></span>
       </div>
     </div>
   </div>

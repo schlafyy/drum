@@ -715,15 +715,10 @@ function drive(c) {
   });
 }
 
-// Too many lamps for the row: the altitude goes first, then the average, then the farthest lamps keep only their icon.
+// Too many lamps for the row: the farthest lamps keep only their icon.
 function fitLamps() {
   const row = $('#lamps'), lamps = [...row.querySelectorAll('.lamp.on')].sort((a, b) => (+a.dataset.d || 0) - (+b.dataset.d || 0));
-  row.classList.remove('tight', 'tighter');
   lamps.forEach(l => l.classList.remove('short'));
-  for (const level of ['tight', 'tighter']) {
-    if (row.scrollWidth <= row.clientWidth) return;
-    row.classList.add(level);
-  }
   for (const l of lamps.slice(1).reverse()) {
     if (row.scrollWidth <= row.clientWidth) break;
     l.classList.add('short');
