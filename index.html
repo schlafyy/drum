@@ -28,6 +28,10 @@
   button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
   [hidden] { display: none !important; } /* panels set their own display, which would beat the hidden attribute */
   #map { position: fixed; inset: 0; }
+  .i { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+  ::selection { background: #FFB02059; color: var(--ink); }
+  input { caret-color: var(--amber); }
+  #results, #sheet ul { scrollbar-color: var(--bezel) transparent; }
   .panel { background: var(--cluster); border: 1px solid var(--bezel); border-radius: var(--radius); box-shadow: 0 6px 24px #0a0f1a73; }
   .num { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
@@ -35,14 +39,17 @@
   #top { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
   #q { flex: 1; min-width: 0; padding: 13px 16px; font: inherit; font-size: 19px; color: var(--ink); }
   #q::placeholder { color: var(--dim); }
-  #menu { width: 50px; font-size: 22px; }
+  #q::-webkit-search-cancel-button { -webkit-appearance: none; width: 22px; height: 22px; cursor: pointer;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A9BB3' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6.5 6.5l11 11M17.5 6.5l-11 11'/%3E%3C/svg%3E") center / contain no-repeat; }
+  #menu { width: 50px; display: grid; place-content: center; }
   #results, #sheet ul { width: 100%; margin: 0; padding: 0; list-style: none; overflow: hidden auto; max-height: 60vh; }
   #results:empty { display: none; }
   #results li, #sheet li { display: flex; border-top: 1px solid var(--bezel); }
   #results li:first-child, #sheet li:first-child { border-top: 0; }
   #results li button, #sheet li button { padding: 12px 16px; border: 0; background: none; text-align: left; font-size: 18px; line-height: 1.25; }
   #results li button:first-child, #sheet li button:first-child { flex: 1; }
-  #results li button + button, #sheet li button + button { color: var(--amber); font-weight: 600; white-space: nowrap; }
+  #results li button + button, #sheet li button + button { display: flex; align-items: center; gap: 4px; color: var(--amber); font-weight: 600; white-space: nowrap; }
+  li .lead { margin: -3px 10px 0 0; color: var(--dim); width: 20px; height: 20px; }
   small { color: var(--dim); font-size: 15px; }
 
   /* next turn */
@@ -75,11 +82,13 @@
   #choices button.on { border-color: var(--amber); color: var(--amber); }
   #btns { display: flex; gap: 8px; margin-top: 12px; }
   #btns button { flex: 1; min-height: 50px; border: 1px solid var(--bezel); border-radius: 14px; background: var(--well); font-size: 19px; font-weight: 700; }
-  #btns .icon { flex: 0 0 50px; font-size: 20px; }
+  #btns .icon { flex: 0 0 50px; display: grid; place-content: center; }
+  #centre .i { margin: -2px 6px 0 0; width: 20px; height: 20px; }
+  #save.on .i { fill: var(--amber); stroke: var(--amber); }
   #go { background: var(--amber) !important; border-color: var(--amber) !important; color: var(--cluster); }
   #clear { background: none !important; border-color: var(--alarm) !important; color: var(--alarm); }
-  #mute, #centre { display: none; }
-  body.driving #mute, body.driving.free #centre { display: block; }
+  #centre { display: flex; align-items: center; justify-content: center; }
+  body:not(.driving) #btns #mute, body:not(.free) #btns #centre { display: none; } /* driving-only buttons */
   body.driving #top, body.driving #go, body.driving #save, body.driving #offline, body.driving #choices { display: none; }
 
   /* faster route, toast, sheet */
@@ -93,7 +102,10 @@
   #sheet h3 { margin: 0 0 8px; font-size: 22px; }
   #sheet form button { width: 100%; margin-top: 12px; min-height: 48px; border: 1px solid var(--bezel); border-radius: 14px; background: var(--well); font-weight: 700; }
 
-  .incident { font-size: 22px; filter: drop-shadow(0 1px 2px #0008); }
+  .incident { width: 30px; height: 30px; display: grid; place-content: center; border-radius: 50%; background: var(--amber); color: var(--cluster); border: 2px solid var(--cluster); box-shadow: 0 2px 6px #0a0f1a80; }
+  .incident.severe { background: var(--alarm); color: #fff; }
+  .incident .i { width: 18px; height: 18px; stroke-width: 2.4; }
+  #warn .i { width: 18px; height: 18px; margin: -3px 6px 0 0; }
   .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 250px); }
   .maplibregl-ctrl-group { background: var(--cluster); border: 1px solid var(--bezel); border-radius: 14px; }
   .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); } /* white icons, blue stays blue */
@@ -101,10 +113,28 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- One icon set: 24px grid, 2px round strokes, drawn for this app -->
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+  <symbol id="i-fuel" viewBox="0 0 24 24"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M5 10h9M14 9h1.5A1.5 1.5 0 0 1 17 10.5v5a1.5 1.5 0 0 0 3 0V8.5L17.5 6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+  <symbol id="i-recenter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2.5 2.5M14 9l2 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17v.01"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16.5v-4l2-5.5h10l2 5.5v4zM5 12.5h14M8 16.5v2M16 16.5v2"/></symbol>
+  <symbol id="i-cone" viewBox="0 0 24 24"><path d="M9 19l3-14 3 14M5.5 19h13M10.3 13h3.4"/></symbol>
+  <symbol id="i-closed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/></symbol>
+</svg>
 <div id="map"></div>
 <div id="top">
   <input id="q" class="panel" type="search" placeholder="Where to?" autocomplete="off" enterkeyhint="search" aria-label="Search destination">
-  <button id="menu" class="panel" aria-label="Menu">☰</button>
+  <button id="menu" class="panel" aria-label="Menu"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
   <ul id="results" class="panel"></ul>
 </div>
 <div id="card" class="panel" hidden>
@@ -118,11 +148,11 @@
   <div id="choices"></div>
   <div id="btns">
     <button id="go">Go</button>
-    <button id="centre">Re-centre</button>
-    <button id="mute" class="icon"></button>
-    <button id="save" class="icon" aria-label="Save place">☆</button>
-    <button id="fuel" class="icon" aria-label="Fuel stations">⛽</button>
-    <button id="offline" class="icon" aria-label="Save map for offline">⬇</button>
+    <button id="centre"><svg class="i" aria-hidden="true"><use href="#i-recenter"/></svg>Re-centre</button>
+    <button id="mute" class="icon" aria-label="Voice on"><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg></button>
+    <button id="save" class="icon" aria-label="Save this place"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
+    <button id="fuel" class="icon" aria-label="Find fuel"><svg class="i" aria-hidden="true"><use href="#i-fuel"/></svg></button>
+    <button id="offline" class="icon" aria-label="Save the map for offline"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></button>
     <button id="clear">End</button>
   </div>
 </div>

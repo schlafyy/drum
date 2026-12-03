@@ -1,6 +1,6 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
-  incidentText, incidentIcon, closedPasses, tilesAlong, turnAngle, gaugeTime,
+  incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, turnAngle, gaugeTime,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -10,6 +10,15 @@ const $ = s => document.querySelector(s);
 const q = $('#q'), results = $('#results'), card = $('#card');
 const load = k => JSON.parse(localStorage[k] || '[]');
 const keep = (k, v) => (localStorage[k] = JSON.stringify(v));
+// An icon from the sprite in index.html.
+function icon(name, cls = '') {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  svg.setAttribute('class', `i ${cls}`);
+  svg.setAttribute('aria-hidden', 'true');
+  return svg;
+}
 
 // --- Map (dark style when the iPhone is in dark mode, e.g. "Automatic" switches at sunset) ---
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -60,10 +69,10 @@ function askKey() {
 
 async function api(path, body) {
   if (!localStorage.tomtomKey) askKey();
-  if (!localStorage.tomtomKey) throw new Error('A TomTom key is needed (☰ → TomTom key)');
+  if (!localStorage.tomtomKey) throw new Error('Add your TomTom key: Menu, then TomTom key');
   const res = await fetch(`https://api.tomtom.com/${path}&key=${encodeURIComponent(localStorage.tomtomKey)}`,
     body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (res.status === 401 || res.status === 403) throw new Error('TomTom rejected the key (☰ → TomTom key)');
+  if (res.status === 401 || res.status === 403) throw new Error('TomTom rejected the key. Change it in Menu, then TomTom key');
   if (!res.ok) throw new Error(`TomTom error ${res.status}`);
   return res.json();
 }
@@ -80,7 +89,7 @@ function toast(msg) {
 function listItem(main, sub, onTap, extra) {
   const li = document.createElement('li');
   const b = document.createElement('button');
-  b.append(main);
+  b.append(...[main].flat());
   if (sub) {
     const s = document.createElement('small');
     s.textContent = sub;
@@ -90,7 +99,7 @@ function listItem(main, sub, onTap, extra) {
   li.append(b);
   if (extra) {
     const x = document.createElement('button');
-    x.textContent = extra[0];
+    x.append(...[extra[0]].flat());
     x.onclick = extra[1];
     li.append(x);
   }
@@ -113,11 +122,11 @@ function shortcuts() {
   const saved = load('places');
   const recent = load('recent').filter(r => !saved.some(s => s.name === r.name));
   results.replaceChildren(
-    ...saved.map(p => listItem(`⭐ ${p.name}`, '', () => go(p), ['✕', () => {
+    ...saved.map(p => listItem([icon('star', 'lead'), p.name], '', () => go(p), [icon('close'), () => {
       keep('places', load('places').filter(s => s.name !== p.name));
       shortcuts();
     }])),
-    ...recent.map(p => listItem(`🕘 ${p.name}`, '', () => go(p))),
+    ...recent.map(p => listItem([icon('clock', 'lead'), p.name], '', () => go(p))),
   );
 }
 q.addEventListener('focus', shortcuts);
@@ -138,8 +147,9 @@ async function search() {
   if (text !== q.value.trim()) return; // user kept typing, a newer search is coming
   results.replaceChildren(...data.results.map(r => {
     const p = place(r);
-    return listItem(p.name, r.address.freeformAddress, () => go(p), dest && ['+ Stop', () => addStop(p)]);
+    return listItem(p.name, r.address.freeformAddress, () => go(p), dest && [[icon('plus'), 'Stop'], () => addStop(p)]);
   }));
+  if (!data.results.length) results.replaceChildren(listItem(`Nothing found for “${text}”`, 'Check the spelling, or add the town name'));
 }
 
 // --- Route ---
@@ -164,7 +174,9 @@ async function addStop(p) {
 }
 
 async function start() {
+  toast('Finding routes…');
   try { await plan(!driving); } catch (e) { return toast(e.message); }
+  $('#toast').hidden = true;
   clearInterval(timer);
   timer = setInterval(() => driving && refresh().catch(() => {}), REFRESH_MS); // no signal: keep the last route
   keepAwake();
@@ -237,15 +249,15 @@ function pick(n, fit) {
   markers.forEach(m => m.remove());
   markers = trip.traffic.filter(notable).map(x => {
     const el = document.createElement('div');
-    el.className = 'incident';
-    el.textContent = incidentIcon(x);
+    el.className = incidentSevere(x) ? 'incident severe' : 'incident';
+    el.append(icon(incidentIcon(x)));
     el.title = incidentText(x);
     const p = points[x.startPointIndex];
     return new maplibregl.Marker({ element: el }).setLngLat([p.longitude, p.latitude]).addTo(map);
   });
 
   showTrip(trip.total, trip.time);
-  $('#warn').textContent = trip.passes.map(p => `⚠️ ${p.name}: ${p.note}`).join('\n');
+  $('#warn').replaceChildren(...trip.passes.flatMap((p, k) => [k ? '\n' : '', icon('alert'), `${p.name}: ${p.note}`]));
   $('#choices').replaceChildren(...(choices.length > 1 ? choices.map((c, k) => {
     const b = document.createElement('button');
     const time = document.createElement('b'), km = document.createElement('small');
@@ -257,6 +269,7 @@ function pick(n, fit) {
     return b;
   }) : []));
   card.hidden = false;
+  $('#save').classList.toggle('on', load('places').some(p => p.lat === dest.lat && p.lon === dest.lon)); // filled star = already saved
 
   if (fit) {
     const b = new maplibregl.LngLatBounds();
@@ -307,7 +320,10 @@ const unfollow = () => map.jumpTo({ center: map.getCenter() });
 
 // --- Driving ---
 const muteBtn = $('#mute');
-const showMute = () => (muteBtn.textContent = localStorage.muted ? '🔇' : '🔊');
+const showMute = () => {
+  muteBtn.replaceChildren(icon(localStorage.muted ? 'muted' : 'sound'));
+  muteBtn.setAttribute('aria-label', localStorage.muted ? 'Voice off' : 'Voice on');
+};
 showMute();
 muteBtn.onclick = () => {
   if (localStorage.muted) delete localStorage.muted; else localStorage.muted = '1';
@@ -442,7 +458,8 @@ $('#save').onclick = () => {
   const name = prompt('Save this place as (e.g. Home):', dest.name)?.trim();
   if (!name) return;
   keep('places', [...load('places').filter(p => p.name !== name), { ...dest, name }]);
-  toast(`Saved ⭐ ${name}`);
+  toast(`Saved as ${name}`);
+  $('#save').classList.add('on');
 };
 
 $('#fuel').onclick = async () => {
@@ -459,7 +476,7 @@ $('#fuel').onclick = async () => {
       found = (await api(`search/2/categorySearch/petrol%20station.json?categorySet=7311&limit=10&language=${LANG}&lat=${from.latitude}&lon=${from.longitude}`)).results;
     } catch (e) { return toast(e.message); }
   }
-  sheet('⛽ Fuel stations', found.length ? found.map(r => listItem(
+  sheet('Fuel on your route', found.length ? found.map(r => listItem(
     place(r).name,
     [r.detourTime != null && `+${Math.round(r.detourTime / 60)} min detour`, r.dist != null && fmtDistance(r.dist), r.address?.freeformAddress].filter(Boolean).join(', '),
     () => addStop(place(r)),
@@ -480,20 +497,20 @@ $('#offline').onclick = async () => {
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker)); // the service worker stores each piece as it passes
-  toast(failed ? `Saved, but ${failed} of ${total} pieces failed (no signal?)` : 'Map along the route saved for offline ✓');
+  toast(failed ? `Saved, but ${failed} of ${total} pieces failed (no signal?)` : 'Map along the route saved for offline');
 };
 
 // --- Menu ---
 function showTrips() {
   const trips = load('trips');
-  sheet('🕘 Trips', trips.length ? trips.map(t => listItem(t.to, [
+  sheet('Trips', trips.length ? trips.map(t => listItem(t.to, [
     new Date(t.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
     `${t.km.toFixed(1)} km`, fmtDuration(t.min * 60), `${Math.round(t.km / (t.min / 60))} km/h average`,
   ].join(', '))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')]);
 }
 $('#menu').onclick = () => sheet('Drum', [
-  listItem('🕘 Trips', `${load('trips').length} saved`, showTrips),
-  listItem('🔑 TomTom key', localStorage.tomtomKey ? 'Set' : 'Not set yet', () => { $('#sheet').close(); askKey(); }),
+  listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),
+  listItem([icon('key', 'lead'), 'TomTom key'], localStorage.tomtomKey ? 'Added' : 'Not added yet', () => { $('#sheet').close(); askKey(); }),
 ]);
 
 // Keep the screen on while a route is active (needed: web apps lose GPS when the screen locks).

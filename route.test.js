@@ -54,7 +54,8 @@ test('incident names', () => {
   assert.equal(incidentText({ simpleCategory: 'JAM' }), 'Traffic jam');
   assert.equal(incidentText({ simpleCategory: 'JAM', tec: { causes: [{ mainCauseCode: 2 }] } }), 'Accident');
   assert.equal(incidentText({ simpleCategory: 'OTHER' }), 'Incident');
-  assert.equal(incidentIcon({ simpleCategory: 'ROAD_WORK' }), '🚧');
+  assert.equal(incidentIcon({ simpleCategory: 'ROAD_WORK' }), 'cone');
+  assert.equal(incidentIcon({ simpleCategory: 'OTHER' }), 'alert');
 });
 
 test('closed mountain passes', () => {

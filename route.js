@@ -66,7 +66,8 @@ export const distance = (a, b) => {
 const CAUSES = { 2: 'Accident', 5: 'Road blocked', 6: 'Slippery road', 10: 'Object on the road', 11: 'Animals on the road', 13: 'Broken-down vehicle', 14: 'Wrong-way driver', 15: 'Rockfall' };
 const CATEGORIES = { JAM: 'Traffic jam', ROAD_WORK: 'Road works', ROAD_CLOSURE: 'Road closed' };
 export const incidentText = s => CAUSES[s.tec?.causes?.[0]?.mainCauseCode] ?? CATEGORIES[s.simpleCategory] ?? 'Incident';
-export const incidentIcon = s => ({ 'Traffic jam': '🚗', 'Road works': '🚧', 'Road closed': '⛔', 'Road blocked': '⛔', Accident: '💥' })[incidentText(s)] ?? '⚠️';
+export const incidentIcon = s => ({ 'Traffic jam': 'car', 'Road works': 'cone', 'Road closed': 'closed', 'Road blocked': 'closed' })[incidentText(s)] ?? 'alert';
+export const incidentSevere = s => ['Road closed', 'Road blocked', 'Accident', 'Wrong-way driver'].includes(incidentText(s)) || s.magnitudeOfDelay >= 3;
 
 // shortcut: fixed list (Wikipedia + OpenStreetMap, Dec 2026); actual dates change yearly, so the warning says "usually"
 export const PASSES = [
