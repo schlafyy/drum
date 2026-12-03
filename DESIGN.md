@@ -233,9 +233,9 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 Phone-only, portrait, built around a mounted iPhone (tested at 390×844 and 375×667).
 
 - **Planning:** search and menu float at the top. The binnacle at the bottom holds the gauges, the facts line, pass warnings, the altitude profile, route chips and the keys.
-- **Driving:** the roadbook is docked to the top edge with this turn and the next. The binnacle is docked to the bottom with, in order: the dial and trip computer (odometer, average, lamps); the altitude profile; the towns ahead and the destination; the keys.
+- **Driving:** the roadbook is docked to the top edge with this turn and the next. The binnacle is docked to the bottom with, in order: the dial and trip computer (odometer, average, lamps and the current altitude as a number); the towns ahead and the destination; the keys.
 - The camera puts you just over halfway down the gap between the two panels, so you can see the road ahead. Map controls sit just above the binnacle (`--card-h`).
-- Short screens (720px tall or less) drop the roadbook's "then" row, the altitude profile while driving and the second town.
+- Short screens (720px tall or less) drop the roadbook's "then" row and the second town.
 - Inside panels the spacing runs 4 / 8 / 12 / 16px.
 
 ## Elevation & Depth
@@ -278,7 +278,7 @@ Five wheels in a Gauge Black recess: four km digits on black wheels, then the te
 Dark until lit. The traffic lamp lights amber (red if severe) within 10 km of an incident, showing the incident's icon and the distance. The break lamp (a cup) lights after 2 hours of driving without a 10-minute stop.
 
 ### Altitude profile
-A filled Label Grey silhouette of the route's height, with an amber position line while driving, and the highest point beside it. Hidden on routes with less than 100 m of climb.
+On the route preview: a filled Label Grey silhouette of the route's height with the highest point beside it, hidden on routes with less than 100 m of climb. While driving the silhouette is gone, to give the map room; the current altitude (read from the same profile) sits after the lamps as a mountain icon and a plain number, "427 m".
 
 ### Towns ahead
 Like a Romanian distance sign: the next two towns on the route with their km, then the destination with its arrival time in amber and its km.

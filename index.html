@@ -121,7 +121,9 @@
   .odo .s { display: flex; flex-direction: column; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
   .odo .s span { height: 34px; display: grid; place-content: center; font-size: 26px; font-weight: 700; }
   #avg { margin-top: 8px; } #avg b { font-size: 28px; }
-  #lamps { display: flex; gap: 6px; margin-top: 8px; }
+  #lamps { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  #elev { display: flex; align-items: baseline; gap: 3px; margin-left: 4px; white-space: nowrap; color: var(--dim); } #elev .i { width: 20px; height: 20px; align-self: center; }
+  #elev b { color: var(--ink); font-size: 22px; } #elev[hidden] { display: none; }
   .lamp { display: flex; white-space: nowrap; border: 0; min-height: 30px; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 9px; background: #0b1018; color: #34435a; font-size: 15px; }
   .lamp .i { width: 20px; height: 20px; }
   .lamp:not(.on) span { display: none; }
@@ -133,8 +135,7 @@
   #alt div { line-height: 1.1; } #alt b { display: block; font-size: 20px; }
   #alt svg { flex: 1; height: 36px; }
   #altpath { fill: #8A9BB333; stroke: var(--dim); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-  #altpos { stroke: var(--amber); stroke-width: 2; vector-effect: non-scaling-stroke; }
-  body:not(.driving) #altpos { display: none; }
+  body.driving #alt { display: none; } /* driving: the map needs the room, altitude shows as a number by the lamps */
 
   /* towns ahead, like a distance sign */
   #towns { list-style: none; margin: 10px 0 0; padding: 6px 0 0; border-top: 1px solid var(--bezel); }
@@ -143,7 +144,7 @@
   #towns b { font-size: 22px; } #towns .eta { color: var(--amber); margin-right: 6px; }
 
   @media (max-height: 720px) { /* small iPhones: keep room for the map */
-    #rb .then, body.driving #alt, #towns .town ~ .town { display: none; }
+    #rb .then, #towns .town ~ .town { display: none; }
   }
 
   /* trip summary + counties map */
@@ -222,6 +223,7 @@
   <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16.5v-4l2-5.5h10l2 5.5v4zM5 12.5h14M8 16.5v2M16 16.5v2"/></symbol>
   <symbol id="i-cone" viewBox="0 0 24 24"><path d="M9 19l3-14 3 14M5.5 19h13M10.3 13h3.4"/></symbol>
   <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M5 9.5h11V14a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 11h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5v3M12.5 3.5v3"/></symbol>
+  <symbol id="i-peak" viewBox="0 0 24 24"><path d="M2.5 19.5 9 8l3.5 6 2.5-3.5 6.5 9zM9 8l1.8 3.2-1.8 1.3-1.6-1.2"/></symbol>
   <symbol id="i-closed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/></symbol>
 </svg>
 <div id="map"></div>
@@ -248,13 +250,14 @@
       <div id="lamps">
         <button id="linc" class="lamp" aria-label="Traffic ahead"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><span></span></button>
         <span id="lbreak" class="lamp"><svg class="i" aria-hidden="true"><use href="#i-coffee"/></svg><span>Time for a break</span></span>
+        <span id="elev" hidden title="Altitude"><svg class="i" aria-hidden="true"><use href="#i-peak"/></svg><b class="num"></b><small>m</small></span>
       </div>
     </div>
   </div>
   <div id="warn"></div>
   <div id="alt" hidden>
     <div><b id="altmax" class="num"></b><small>highest</small></div>
-    <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path id="altpath"/><line id="altpos" y1="0" y2="30"/></svg>
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path id="altpath"/></svg>
   </div>
   <ul id="towns"></ul>
   <div id="choices"></div>

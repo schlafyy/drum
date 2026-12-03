@@ -531,8 +531,11 @@ function drive(c) {
 
   const left = Math.max(0, t.total - at.along);
   showTowns(at.along, left, showTrip(left, t.time * left / t.total));
-  $('#altpos').setAttribute('x1', (at.along / t.total * 100).toFixed(1));
-  $('#altpos').setAttribute('x2', (at.along / t.total * 100).toFixed(1));
+  $('#elev').hidden = !t.alt;
+  if (t.alt) { // the profile's samples are evenly spaced along the route
+    const f = Math.min(1, at.along / t.total) * (t.alt.length - 1), k = Math.floor(f);
+    $('#elev b').textContent = Math.round(t.alt[k] + ((t.alt[k + 1] ?? t.alt[k]) - t.alt[k]) * (f - k));
+  }
   const v = Math.max(c.speed || 0, 8); // m/s, at least ~30 km/h so warnings never come too late
 
   // Speed limit, with a little leeway for GPS error.
