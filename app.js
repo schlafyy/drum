@@ -14,7 +14,7 @@ const keep = (k, v) => (localStorage[k] = JSON.stringify(v));
 // --- Map (dark style when the iPhone is in dark mode, e.g. "Automatic" switches at sunset) ---
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const styleUrl = () => `https://tiles.openfreemap.org/styles/${dark.matches ? 'fiord' : 'liberty'}`;
-const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6 }); // Romania
+const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6, attributionControl: { compact: true } }); // Romania
 dark.addEventListener('change', () => map.setStyle(styleUrl(), { diff: false }));
 
 const geo = new maplibregl.GeolocateControl({
@@ -23,7 +23,10 @@ const geo = new maplibregl.GeolocateControl({
   positionOptions: { enableHighAccuracy: true },
 });
 map.addControl(geo, 'bottom-right');
-map.once('load', () => geo.trigger());
+map.once('load', () => {
+  geo.trigger();
+  document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); // credits folded into the ⓘ
+});
 
 let routeData = routeFeatures([]);
 map.on('style.load', () => { // first load and after every day/night switch
@@ -206,7 +209,9 @@ async function refresh() {
 // Worth a marker and a spoken warning: anything but small jams.
 const notable = x => x.simpleCategory !== 'JAM' || x.magnitudeOfDelay >= 2;
 
+let chosen = 0;
 function pick(n, fit) {
+  chosen = n;
   const r = choices[n], s = r.summary, sections = r.sections ?? []; // TomTom leaves sections out when there are none
   const points = r.legs.flatMap(l => l.points);
   let legEnd = 0;
@@ -243,7 +248,10 @@ function pick(n, fit) {
   $('#warn').textContent = trip.passes.map(p => `⚠️ ${p.name}: ${p.note}`).join('\n');
   $('#choices').replaceChildren(...(choices.length > 1 ? choices.map((c, k) => {
     const b = document.createElement('button');
-    b.textContent = `${fmtDuration(c.summary.travelTimeInSeconds)} · ${Math.round(c.summary.lengthInMeters / 1000)} km`;
+    const time = document.createElement('b'), km = document.createElement('small');
+    time.textContent = fmtDuration(c.summary.travelTimeInSeconds);
+    km.textContent = `${Math.round(c.summary.lengthInMeters / 1000)} km`;
+    b.append(time, km);
     b.className = k === n ? 'on' : '';
     b.onclick = () => pick(k, false);
     return b;
@@ -323,6 +331,7 @@ $('#go').onclick = () => {
   $('#next').hidden = $('#speedo').hidden = false;
   say('Starting route', true); // iPhone only allows speech after a tap: this silent sentence unlocks it
   log = { start: Date.now(), m: 0, last: null, to: dest.name };
+  if (choices.length > 1) { choices = [choices[chosen]]; pick(0, false); } // drop the grey alternatives
   unfollow();
   if (Date.now() - trip.at > 120000) refresh().catch(() => {}); // route was planned a while ago: fresh traffic
   if (here) drive(here);

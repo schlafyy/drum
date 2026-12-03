@@ -26,6 +26,7 @@
   html, body { margin: 0; height: 100%; font: 500 17px 'Barlow Semi Condensed', -apple-system, system-ui, sans-serif; color: var(--ink); }
   button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  [hidden] { display: none !important; } /* panels set their own display, which would beat the hidden attribute */
   #map { position: fixed; inset: 0; }
   .panel { background: var(--cluster); border: 1px solid var(--bezel); border-radius: var(--radius); box-shadow: 0 6px 24px #0a0f1a73; }
   .num { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
@@ -70,7 +71,7 @@
   #warn { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #FFB0201a; color: var(--amber); font-size: 15px; white-space: pre-line; }
   #warn:empty, #choices:empty { display: none; }
   #choices { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
-  #choices button { flex: 1; padding: 8px 6px; border: 1.5px solid var(--bezel); border-radius: 12px; background: var(--well); font-size: 16px; white-space: nowrap; }
+  #choices button { flex: 1; min-width: 0; display: grid; padding: 6px 4px; border: 1.5px solid var(--bezel); border-radius: 12px; background: var(--well); font-size: 16px; white-space: nowrap; }
   #choices button.on { border-color: var(--amber); color: var(--amber); }
   #btns { display: flex; gap: 8px; margin-top: 12px; }
   #btns button { flex: 1; min-height: 50px; border: 1px solid var(--bezel); border-radius: 14px; background: var(--well); font-size: 19px; font-weight: 700; }
@@ -95,7 +96,7 @@
   .incident { font-size: 22px; filter: drop-shadow(0 1px 2px #0008); }
   .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 250px); }
   .maplibregl-ctrl-group { background: var(--cluster); border: 1px solid var(--bezel); border-radius: 14px; }
-  .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
+  .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); } /* white icons, blue stays blue */
   @media (prefers-reduced-motion: reduce) { #arrow { transition: none; } }
 </style>
 </head>
