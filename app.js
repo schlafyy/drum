@@ -376,7 +376,7 @@ function pick(n, fit) {
     const b = new maplibregl.LngLatBounds();
     choices.forEach(c => c.legs.forEach(l => l.points.forEach(p => b.extend([p.longitude, p.latitude]))));
     unfollow();
-    map.fitBounds(b, { padding: { top: 90, bottom: card.offsetHeight + 20, left: 40, right: 40 } });
+    map.fitBounds(b, { padding: { top: 90, bottom: card.offsetHeight + 20, left: 76, right: 50 } });
   }
 }
 // Info bubble for an incident on the route.
@@ -670,23 +670,16 @@ function drive(c) {
     const k = step.point ? `${step.point.latitude},${step.point.longitude}` : step.message; // same turn after a refresh = same key
     const dist = step.routeOffsetInMeters - at.along;
     const soon = Math.max(300, v * 25), now = Math.max(40, v * 5);
-    const after = t.steps[t.steps.indexOf(step) + 1];
     const [n, unit] = fmtDistance(dist).split(' ');
     $('#ndist').replaceChildren(n, Object.assign(document.createElement('small'), { textContent: ` ${unit}` }));
     $('#nat').textContent = `at km ${((log.m + dist) / 1000).toFixed(1)}`; // where the odometer will be, like a rally roadbook
     $('#nmsg').textContent = step.message;
     $('#nshields').replaceChildren(...shields(step.roadNumbers));
     $('#tulip').innerHTML = tulip(step.maneuver);
-    // Lane arrows for this junction, in place of the "then" row, in the last 1.5 km before it.
+    // Lane arrows for this junction, under the turn, in the last 1.5 km before it.
     const lanes = dist < 1500 && t.lanes.filter(x => t.cum[x.startPointIndex] > at.along - 20 && t.cum[x.startPointIndex] < step.routeOffsetInMeters + 50).at(-1);
     $('#lanes').hidden = !lanes;
     if (lanes) $('#lanes').innerHTML = lanes.lanes.map(laneSvg).join('');
-    $('#then').hidden = !after || !!lanes;
-    if (after) {
-      $('#tdist').textContent = fmtDistance(after.routeOffsetInMeters - step.routeOffsetInMeters);
-      $('#tulip2').innerHTML = tulip(after.maneuver);
-      $('#tmsg').textContent = after.message;
-    }
     if (dist <= now && !t.spoken.has(k + 'now')) {
       t.spoken.add(k + 'now').add(k + 'soon');
       say(step.message);
@@ -702,7 +695,7 @@ function drive(c) {
     $('#nmsg').textContent = dest.name;
     $('#nshields').replaceChildren();
     $('#tulip').innerHTML = tulip('ARRIVE');
-    $('#then').hidden = $('#lanes').hidden = true;
+    $('#lanes').hidden = true;
   }
   if (left < 100) log.arrived = true;
 

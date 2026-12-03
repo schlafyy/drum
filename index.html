@@ -72,34 +72,32 @@
   #choices button { flex: 1; min-width: 0; display: grid; padding: 6px 4px; border: 1.5px solid var(--bezel); border-radius: 12px; background: var(--well); font-size: 16px; white-space: nowrap; }
   #choices button.on { border-color: var(--amber); color: var(--amber); }
   #btns { display: flex; gap: 8px; margin-top: 12px; }
-  #btns button { flex: 1; min-height: 50px; border: 1px solid #384a63; border-bottom-width: 3px; border-radius: 14px; background: linear-gradient(#2a384c, #1e2938); font-size: 19px; font-weight: 700; }
-  #btns button:active { border-bottom-width: 1px; transform: translateY(2px); } /* keys press down like physical buttons */
-  #btns .icon { flex: 0 0 50px; display: grid; place-content: center; }
+  #btns button, #side button { flex: 1; min-height: 50px; border: 1px solid #384a63; border-bottom-width: 3px; border-radius: 14px; background: linear-gradient(#2a384c, #1e2938); font-size: 19px; font-weight: 700; }
+  #btns button:active, #side button:active { border-bottom-width: 1px; transform: translateY(2px); } /* keys press down like physical buttons */
+  #btns .icon, #side .icon { flex: 0 0 50px; display: grid; place-content: center; }
+  #side { position: fixed; left: 10px; bottom: calc(var(--card-h, 0px) + 10px); display: flex; flex-direction: column; gap: 8px; }
+  #side button { width: 50px; height: 50px; box-shadow: 0 6px 24px #0a0f1a73; }
+  #card[hidden] ~ #side { display: none; }
   #centre .i { margin: -2px 6px 0 0; width: 20px; height: 20px; }
   #save.on .i { fill: var(--amber); stroke: var(--amber); }
   #go { background: var(--amber) !important; border-color: #C98A12 !important; color: var(--cluster); }
   #clear { background: none !important; border-color: var(--alarm) !important; color: var(--alarm); }
   #centre { display: flex; align-items: center; justify-content: center; }
-  body:not(.driving) #btns #mute, body:not(.free) #btns #centre, body:not(.sim) #btns #debug { display: none; } /* driving-only buttons */
+  body:not(.driving) #side #mute, body:not(.free) #btns #centre, body:not(.sim) #btns #debug { display: none; } /* driving-only buttons */
   body.driving #top, body.driving #go, body.driving #save, body.driving #offline, body.driving #choices,
   body.driving #gauges, body.driving #info, body:not(.driving) #cluster, body:not(.driving) #towns { display: none; }
 
-  /* roadbook: this turn and the one after, docked to the top edge */
+  /* roadbook: this turn, docked to the top edge */
   #rb { position: fixed; top: 0; left: 0; right: 0; padding-top: env(safe-area-inset-top); border-width: 0 0 1px; border-radius: 0 0 26px 26px; overflow: hidden; }
   #rb .row { display: grid; grid-template-columns: 124px 72px 1fr; }
   #rb .row > * { padding: 12px 10px; min-width: 0; }
   #rb .row > * + * { border-left: 1px solid var(--bezel); }
-  #rb .then { border-top: 1px solid var(--bezel); color: var(--dim); }
-  #rb .then > * { padding-block: 8px; }
   #ndist { display: block; white-space: nowrap; font-size: 40px; line-height: 1; color: var(--amber); }
   #nat { display: block; margin-top: 6px; }
   #ndist small { color: inherit; font-size: 22px; }
   #nmsg { font-size: 19px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  #tdist { font-size: 22px; } #tmsg { font-size: 17px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .tulip { display: grid; place-content: center; color: var(--ink); }
-  .then .tulip { color: var(--dim); }
   .tulip svg { width: 54px; height: 54px; overflow: visible; }
-  .then .tulip svg { width: 40px; height: 40px; }
   .tulip .road { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
   .tulip .head, .tulip .dot { fill: currentColor; }
   .tulip .other, .tulip .ring { fill: none; stroke: var(--dim); stroke-width: 3; stroke-linecap: round; opacity: .7; }
@@ -154,10 +152,6 @@
   #towns li { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px; font-size: 20px; font-weight: 600; }
   #towns li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #towns b { font-size: 22px; } #towns .eta { color: var(--amber); margin-right: 6px; }
-
-  @media (max-height: 720px) { /* small iPhones: keep room for the map */
-    #rb .then { display: none; }
-  }
 
   /* trip summary + counties map */
   #sheet small.cheap { color: var(--amber); }
@@ -289,13 +283,15 @@
   <div id="btns">
     <button id="go">Go</button>
     <button id="centre"><svg class="i" aria-hidden="true"><use href="#i-recenter"/></svg>Re-centre</button>
-    <button id="mute" class="icon" aria-label="Voice on"><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg></button>
-    <button id="save" class="icon" aria-label="Save this place"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
-    <button id="fuel" class="icon" aria-label="Find fuel"><svg class="i" aria-hidden="true"><use href="#i-fuel"/></svg></button>
-    <button id="offline" class="icon" aria-label="Save the map for offline"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></button>
     <button id="debug" class="icon" aria-label="Debug"><svg class="i" aria-hidden="true"><use href="#i-sim"/></svg></button>
     <button id="clear">End</button>
   </div>
+</div>
+<div id="side"><!-- tool keys on the left edge of the map, opposite the locate button; only with a route open -->
+  <button id="mute" class="icon" aria-label="Voice on"><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg></button>
+  <button id="save" class="icon" aria-label="Save this place"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
+  <button id="fuel" class="icon" aria-label="Find fuel"><svg class="i" aria-hidden="true"><use href="#i-fuel"/></svg></button>
+  <button id="offline" class="icon" aria-label="Save the map for offline"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></button>
 </div>
 <div id="rb" class="panel" hidden>
   <div class="row now">
@@ -304,11 +300,6 @@
     <div><div id="nmsg"></div><div id="nshields"></div></div>
   </div>
   <div id="lanes" hidden></div>
-  <div id="then" class="row then">
-    <div><small>then</small> <b id="tdist" class="num"></b></div>
-    <div class="tulip"><svg id="tulip2" viewBox="0 0 60 60" aria-hidden="true"></svg></div>
-    <div id="tmsg"></div>
-  </div>
 </div>
 <div id="offer" class="panel" hidden><span></span><div><button id="take">Switch</button><button id="skip">Keep my route</button></div></div>
 <div id="toast" class="panel" hidden></div>

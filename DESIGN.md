@@ -190,7 +190,7 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 - **Lamp Off** (`lamp-off`): an unlit tell-tale, barely visible until it lights up.
 - **Wheel Silver** (`wheel-silver`): the shading on the odometer's tenths wheel, which is silver with dark digits, as on a real odometer.
 - **Dial White** (`dial-white`): primary text, icons and tulip diagrams.
-- **Label Grey** (`label-grey`): units, secondary lines and the "then" row of the roadbook. It passes 4.5:1 on Cluster.
+- **Label Grey** (`label-grey`): units and secondary lines. It passes 4.5:1 on Cluster.
 
 ### Alarm
 - **Alarm Red** (`alarm-red`): over the speed limit (the arc and number turn red), severe incidents (closures, accidents, major jams), the End key.
@@ -217,11 +217,11 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 - **Gauge** (700, 34px, tabular): the three route-preview gauges (time left, arrival, km to go).
 - **Trip** (700, 28px, tabular): average speed.
 - **Wheel** (700, 26px, tabular): odometer digits.
-- **Sign** (700, 22px, tabular): destination km, the "then" distance, summary values, sheet titles.
+- **Sign** (700, 22px, tabular): destination km, summary values, sheet titles.
 - **Town** (600, 20px): the destination name while driving.
 - **Instruction** (500, 19px, 1.2): the turn message, the search field, keys.
 - **Row** (500, 18px): list rows and summary labels.
-- **Body** (500, 17px): default text and the "then" message.
+- **Body** (500, 17px): default text.
 - **Chip** (500, 16px): route chips and the facts line.
 - **Label** (500, 15px): units and secondary lines in Label Grey, lowercase. Nothing smaller.
 
@@ -233,9 +233,8 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 Phone-only, portrait, built around a mounted iPhone (tested at 390×844 and 375×667).
 
 - **Planning:** search and menu float at the top. The binnacle at the bottom holds the gauges, the facts line (traffic delay, slowdowns, stops, LPG cost, the weather at arrival, and the first bad weather on the way in amber), pass warnings, the altitude profile, route chips and the keys.
-- **Driving:** the roadbook is docked to the top edge with this turn and the next. The binnacle is docked to the bottom with, in order: the dial and trip computer (odometer, average, lamps and the current altitude as a number); the destination line; the keys.
+- **Driving:** the roadbook is docked to the top edge with this turn only. The binnacle is docked to the bottom with, in order: the dial and trip computer (odometer, average, lamps and the current altitude as a number); the destination line; the keys.
 - The camera puts you just over halfway down the gap between the two panels, so you can see the road ahead. Map controls sit just above the binnacle (`--card-h`).
-- Short screens (720px tall or less) drop the roadbook's "then" row.
 - Inside panels the spacing runs 4 / 8 / 12 / 16px.
 
 ## Elevation & Depth
@@ -258,15 +257,15 @@ Docked panels are rounded only on the side facing the map: binnacle 28px top cor
 Solid and tactile, sized for a thumb in a moving car.
 - **Shape:** 14px radius, 50px tall minimum, 1px Key Edge with a 3px lower lip; pressed: the lip shrinks and the key drops 2px.
 - **Primary (Go):** Backlight Amber with Cluster text, Amber Edge lip. One per screen.
-- **Tools (save, fuel, offline, voice, re-centre):** Key Face, a 24px line icon, 50×50.
+- **Tools (voice, save, fuel, offline):** Key Face, a 24px line icon, 50×50, in a column on the map's left edge just above the binnacle, opposite the locate button, with the floating-panel shadow. Shown only with a route open: save and offline before Go, voice while driving, fuel in both.
+- **Re-centre:** a key in the binnacle row, beside End, after you drag the map while driving.
 - **End:** transparent with an Alarm Red edge and text.
 - **Focus:** 2px amber outline, offset 2px.
 
 ### Roadbook (signature)
 A rally roadbook docked at the top: a grid of cells split by Bezel lines.
 - **This turn:** distance in Turn amber with a smaller unit; "at km 38.7" underneath (the odometer reading where the turn comes); a tulip diagram; the instruction with road shields.
-- **Then:** the turn after, in Label Grey: "then 4.2 km", a smaller tulip, the message.
-- **Lanes:** in the last 1.5 km before a junction with lane data, the then-row gives way to the lanes, left to right, split by dashed Bezel lines like road markings. Lanes to use are Dial White arrows; the others are Label Grey at 45%.
+- **Lanes:** in the last 1.5 km before a junction with lane data, the lanes appear under this turn, left to right, split by dashed Bezel lines like road markings. Lanes to use are Dial White arrows; the others are Label Grey at 45%.
 - **Tulip:** you enter from the dot at the bottom and leave along the arrow. Turns show the road you leave as a faint stub, roundabouts a ring, U-turns a hook, arrival an amber ring.
 
 ### Speed dial (signature)
