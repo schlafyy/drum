@@ -931,9 +931,13 @@ $('#menu').onclick = () => (loadRec(), sheet('Drum', [
 // Debug: a pretend position and drive, to try routes and the driving screen from anywhere.
 // The fake fixes go through onFix like real GPS, so everything downstream behaves as on the road.
 let sim = null;
+const realNow = Date.now;
 function simOn(at) {
-  sim ??= { speedUp: 4, paused: false, wrong: 0, timer: setInterval(simTick, 1000),
+  sim ??= { speedUp: 4, paused: false, wrong: 0, ahead: 0, timer: setInterval(simTick, 1000),
     dot: new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'simdot' }) }) };
+  // The pretend clock runs as fast as the pretend car, so averages, arrival times and the break reminder match the drive.
+  // shortcut: replaces Date.now app-wide while simulating, fine for a debug tool
+  Date.now = () => realNow() + (sim?.ahead ?? 0);
   sim.pos = { latitude: at.lat, longitude: at.lng, heading: 0 };
   sim.dot.setLngLat(at).addTo(map);
   document.body.classList.add('sim');
@@ -942,12 +946,14 @@ function simOn(at) {
 function simOff() {
   clearInterval(sim.timer);
   sim.dot.remove();
+  Date.now = realNow;
   sim = null;
   document.body.classList.remove('sim');
 }
 function simTick() {
   const t = trip, p = sim.pos;
   let speed = 0;
+  if (driving) sim.ahead += (sim.speedUp - 1) * 1000; // time passes while stopped too
   if (driving && t && !sim.paused) {
     const at = locate(t.points, t.cum, p, t.i), end = t.cum.at(-1);
     const limit = t.limits.find(x => x.startPointIndex <= at.index && at.index < x.endPointIndex)?.maxSpeedLimitInKmh;
