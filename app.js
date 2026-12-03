@@ -1,6 +1,6 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
-  incidentText, incidentIcon, closedPasses, tilesAlong,
+  incidentText, incidentIcon, closedPasses, tilesAlong, turnAngle, gaugeTime,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -265,13 +265,20 @@ map.on('click', 'route', e => {
 function showTrip(metres, seconds) {
   const arrive = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const jams = trip.traffic.length;
-  $('#eta').textContent = `${fmtDuration(seconds)} · ${arrive}`;
-  $('#info').textContent = [
-    `${(metres / 1000).toFixed(metres < 10000 ? 1 : 0)} km`,
-    trip.delay >= 60 ? `+${fmtDuration(trip.delay)} traffic` : 'no traffic delays',
-    jams ? `${jams} slowdown${jams > 1 ? 's' : ''}` : '',
-    stops.length ? `${stops.length} stop${stops.length > 1 ? 's' : ''}` : '',
-  ].filter(Boolean).join(' · ');
+  [$('#gleft').textContent, $('#gleftunit').textContent] = gaugeTime(seconds);
+  $('#garrive').textContent = arrive;
+  $('#gkm').textContent = (metres / 1000).toFixed(metres < 10000 ? 1 : 0);
+  const facts = [
+    trip.delay >= 60 ? [`+${fmtDuration(trip.delay)} in traffic`, 'late'] : ['No traffic delays'],
+    jams && [`${jams} slowdown${jams > 1 ? 's' : ''}`],
+    stops.length && [`${stops.length} stop${stops.length > 1 ? 's' : ''}`],
+  ].filter(Boolean);
+  $('#info').replaceChildren(...facts.map(([text, cls]) => {
+    const span = document.createElement('span');
+    span.textContent = text;
+    if (cls) span.className = cls;
+    return span;
+  }));
 }
 
 function offer(route, saves) {
@@ -350,7 +357,7 @@ function drive(c) {
   const limit = t.limits.find(x => x.startPointIndex <= at.index && at.index < x.endPointIndex)?.maxSpeedLimitInKmh;
   const over = limit && kmh > limit + 5;
   $('#limit').textContent = limit ?? '';
-  $('#speed').textContent = kmh == null ? '–' : `${kmh} km/h`;
+  $('#speed').textContent = kmh ?? '–';
   $('#speedo').classList.toggle('over', !!over);
 
   // Turn-by-turn.
@@ -361,6 +368,7 @@ function drive(c) {
     const soon = Math.max(300, v * 25), now = Math.max(40, v * 5);
     $('#ndist').textContent = fmtDistance(dist);
     $('#nmsg').textContent = step.message;
+    $('#arrow').style.transform = `rotate(${turnAngle(step.maneuver)}deg)`;
     if (dist <= now && !t.spoken.has(k + 'now')) {
       t.spoken.add(k + 'now').add(k + 'soon');
       say(step.message);
@@ -371,8 +379,9 @@ function drive(c) {
         : `In ${spokenDistance(dist)}, ${step.message}`);
     }
   } else {
-    $('#ndist').textContent = '';
-    $('#nmsg').textContent = 'You have arrived';
+    $('#ndist').textContent = 'Arrived';
+    $('#nmsg').textContent = dest.name;
+    $('#arrow').style.transform = '';
   }
 
   if (following) map.easeTo({
@@ -443,7 +452,7 @@ $('#fuel').onclick = async () => {
   }
   sheet('⛽ Fuel stations', found.length ? found.map(r => listItem(
     place(r).name,
-    [r.detourTime != null && `+${Math.round(r.detourTime / 60)} min detour`, r.dist != null && fmtDistance(r.dist), r.address?.freeformAddress].filter(Boolean).join(' · '),
+    [r.detourTime != null && `+${Math.round(r.detourTime / 60)} min detour`, r.dist != null && fmtDistance(r.dist), r.address?.freeformAddress].filter(Boolean).join(', '),
     () => addStop(place(r)),
   )) : [listItem('No stations found nearby', '')]);
 };
@@ -471,7 +480,7 @@ function showTrips() {
   sheet('🕘 Trips', trips.length ? trips.map(t => listItem(t.to, [
     new Date(t.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
     `${t.km.toFixed(1)} km`, fmtDuration(t.min * 60), `${Math.round(t.km / (t.min / 60))} km/h average`,
-  ].join(' · '))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')]);
+  ].join(', '))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')]);
 }
 $('#menu').onclick = () => sheet('Drum', [
   listItem('🕘 Trips', `${load('trips').length} saved`, showTrips),

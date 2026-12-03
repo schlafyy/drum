@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { routeFeatures, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance, incidentText, incidentIcon, closedPasses, tilesAlong } from './route.js';
+import { routeFeatures, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance, incidentText, incidentIcon, closedPasses, tilesAlong, turnAngle, gaugeTime } from './route.js';
 
 const pts = [0, 1, 2, 3, 4].map(i => ({ latitude: 45 + i, longitude: 25 + i }));
 
@@ -72,4 +72,13 @@ test('tiles along a route', () => {
 
 test('distance', () => {
   assert.ok(Math.abs(distance({ latitude: 46, longitude: 23.6 }, { latitude: 46.001, longitude: 23.6 }) - 111) < 1);
+});
+
+test('turn arrows and time gauge', () => {
+  assert.equal(turnAngle('TURN_RIGHT'), 90);
+  assert.equal(turnAngle('MOTORWAY_EXIT_LEFT'), -45);
+  assert.equal(turnAngle('STRAIGHT'), 0);
+  assert.equal(turnAngle(undefined), 0);
+  assert.deepEqual(gaugeTime(42 * 60), ['42', 'min left']);
+  assert.deepEqual(gaugeTime(204 * 60), ['3:24', 'h left']);
 });

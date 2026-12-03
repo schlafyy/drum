@@ -93,3 +93,16 @@ export function tilesAlong(points, zooms, pad = 1) {
   }
   return [...keys];
 }
+
+// Which way the turn arrow points (degrees, 0 = straight ahead) for TomTom's maneuver codes.
+const TURNS = {
+  KEEP_RIGHT: 30, BEAR_RIGHT: 45, TURN_RIGHT: 90, SHARP_RIGHT: 135, KEEP_LEFT: -30, BEAR_LEFT: -45, TURN_LEFT: -90, SHARP_LEFT: -135,
+  MAKE_UTURN: 180, TRY_MAKE_UTURN: 180, ROUNDABOUT_RIGHT: 90, ROUNDABOUT_LEFT: -90, ROUNDABOUT_BACK: 180,
+};
+export const turnAngle = m => TURNS[m] ?? (m?.includes('RIGHT') ? 45 : m?.includes('LEFT') ? -45 : 0);
+
+// "42" min or "3:24" h, for the big time gauge.
+export function gaugeTime(seconds) {
+  const m = Math.round(seconds / 60);
+  return m < 60 ? [`${m}`, 'min left'] : [`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, 'h left'];
+}
