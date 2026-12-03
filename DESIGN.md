@@ -293,7 +293,7 @@ Well fill, 1.5px Bezel edge, time over km; selected has an amber edge and amber 
 A Cluster dialog with list rows divided by Bezel. Trips opens with a map of Romania's 42 counties, visited ones filled amber; tapping a trip reopens its time card.
 
 ### Time card (signature)
-The end-of-trip summary, after a rally time card: the odometer, then a table of stages (a stage ends at each stop on the route and at every break of 10 minutes or more, named after the nearest town), a Breaks row in Label Grey, and a bold Total row. If you arrived, a rotated amber stamp says how early or late you were against the first estimate; it is the card's one amber value.
+The end-of-trip summary, printed like a rally time card: the one place the app leaves the dark cluster. White paper with a 2px Sign Ink (#111) border and a 6px radius, black ink, and grey (#4A4A4A) for secondary text. A table of stages (a stage ends at each stop on the route and at every break of 10 minutes or more, named after the nearest town) ruled with 2px ink lines at the header and Total and 1px #BBB lines between rows; the km column is bold 20px. If you arrived, a Shield Red rubber stamp, rotated -8 degrees in the top corner, says how early or late you were against the first estimate. Top speed, highest point and counties sit in one grey line under the table; the black Close button spans the card.
 
 ### Incident info bubble
 Tapping an incident badge on the map, or the lit traffic lamp, gives its details: how far ahead, how bad, how long, how much time it adds, and how fast traffic moves there. The bubble is a Cluster panel with a 14px radius and an icon title, red for severe incidents.

@@ -152,9 +152,10 @@ function listItem(main, sub, onTap, extra) {
   return li;
 }
 
-function sheet(title, items) {
+function sheet(title, items, look = '') {
   const d = $('#sheet');
   if (d.open) d.close();
+  d.className = `panel ${look}`;
   d.querySelector('h3').textContent = title;
   d.querySelector('ul').replaceChildren(...items);
   d.showModal();
@@ -648,45 +649,44 @@ $('#clear').onclick = () => {
   if (done) summary(done);
 };
 
-// End-of-trip summary as a rally time card. Also opens from Trips.
+// End-of-trip summary as a rally time card on paper. Also opens from Trips.
 function summary(t) {
   const el = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
-  const stat = (label, value) => {
-    const li = el('li', '', 'stat');
-    li.append(label, el('b', value, 'num'));
-    return li;
-  };
   const hm = min => `${Math.floor(Math.round(min) / 60)}:${String(Math.round(min) % 60).padStart(2, '0')}`;
   const avg = (km, min) => (min > 0.5 ? String(Math.round(km / (min / 60))) : '–');
   const row = (cells, cls = '', tag = 'td') => {
     const tr = el('tr', '', cls);
-    tr.append(...cells.map(c => el(tag, c)));
+    tr.append(...cells.map((c, i) => el(tag, c, tag === 'td' && i === 1 ? 'k' : '')));
     return tr;
   };
   const stages = t.stages ?? [], breaks = t.min - stages.reduce((sum, s) => sum + s.min, 0);
   const late = Math.round((t.end - t.eta) / 60000);
-
-  const head = el('li', '', 'plain stampbox'), odo = el('span', '', 'odo num');
-  setOdo(odo, t.km * 1000);
   const day = new Date(t.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-  head.append(el('small', `${stages[0]?.from ?? 'Start'} to ${t.to}, ${day}`), el('br'), odo, ' ', el('small', 'km driven'));
-  if (t.arrived) head.append(el('div', late > 0 ? `${late} min late` : late < 0 ? `${-late} min early` : 'On time', 'stamp'));
 
   const table = el('table', '', 'tc');
   table.append(
-    row(['Stage', 'km', 'time', 'km/h'], '', 'th'),
+    row(['Stage', 'km', 'time', 'avg'], '', 'th'),
     ...stages.map(s => row([s.from === s.to ? `Around ${s.from}` : `${s.from} to ${s.to}`, s.km.toFixed(1), hm(s.min), avg(s.km, s.min)])),
     ...(breaks >= 1 && stages.length ? [row(['Breaks', '', hm(breaks), ''], 'dim')] : []),
     row(['Total', t.km.toFixed(1), hm(t.min), avg(t.km, t.min)], 'tot'),
   );
-  const card = el('li', '', 'plain');
+  const card = el('li');
   card.append(table);
-  sheet(t.arrived ? `${t.to}, arrived` : `Trip towards ${t.to}`, [
-    head, card,
-    t.top > 5 && stat('Top speed', `${t.top} km/h`),
-    t.altMax && stat('Highest point', `${t.altMax} m`),
-    t.counties?.length && stat('Counties', t.counties.map(c => (t.fresh?.includes(c) ? `${c} (new)` : c)).join(', ')),
-  ].filter(Boolean));
+  if (t.arrived) {
+    const stamp = el('div', '', 'stamp');
+    stamp.append(...(late ? [`${Math.abs(late)} min`, el('br'), late > 0 ? 'late' : 'early'] : ['On', el('br'), 'time']));
+    card.append(stamp);
+  }
+  const foot = [
+    t.top > 5 && `Top ${t.top} km/h`,
+    t.altMax && `highest point ${t.altMax} m`,
+  ].filter(Boolean).join(', ');
+  const counties = t.counties?.length && `Counties: ${t.counties.map(c => (t.fresh?.includes(c) ? `${c} (new)` : c)).join(', ')}`;
+  sheet('Time card', [
+    el('li', `${stages[0]?.from ?? 'Start'} to ${t.to}, ${day}`, 'sub'),
+    card,
+    (foot || counties) && el('li', [foot, counties].filter(Boolean).join('\n'), 'foot'),
+  ].filter(Boolean), 'paper');
 }
 
 // Romania's counties, the ones you've been to filled in.
