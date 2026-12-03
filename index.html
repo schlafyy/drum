@@ -154,25 +154,23 @@
   .ro path { fill: var(--well); stroke: var(--bezel); stroke-width: 1; }
   .ro path.on { fill: #FFB02080; stroke: var(--amber); }
 
-  /* time card: the trip printed on a rally time card, black ink on white paper with a rubber stamp */
-  #sheet.paper { padding: 0; border: 2px solid #111; border-radius: 6px; background: #fff; color: #111; }
-  #sheet.paper h3 { margin: 0; padding: 14px 110px 2px 14px; font-size: 26px; }
+  /* time card: laid out like a rally time card (ruled stages, rubber stamp), in the cluster's colours */
+  #sheet.paper { padding: 0; }
+  #sheet.paper h3 { margin: 0; padding: 16px 110px 2px 16px; font-size: 26px; }
   #sheet.paper ul { max-height: 70vh; }
   #sheet.paper li { border: 0; }
-  #sheet.paper .sub { padding: 0 110px 12px 14px; color: #4A4A4A; font-size: 16px; }
-  #sheet.paper .foot { padding: 12px 14px 0; color: #4A4A4A; font-size: 16px; line-height: 1.35; white-space: pre-line; }
-  #sheet.paper form { padding: 14px; }
-  #sheet.paper form button { margin: 0; border: 0; border-radius: 6px; background: #111; color: #fff; font-size: 19px; }
-  #sheet.paper form button:focus-visible { outline-color: #C8102E; }
-  #sheet.paper ::selection { background: #C8102E33; color: #111; }
-  .stamp { position: absolute; right: 16px; top: 16px; transform: rotate(-8deg); padding: 4px 10px; border: 3px solid #C8102E; border-radius: 10px; color: #C8102E; font-size: 18px; font-weight: 700; line-height: 1.1; text-align: center; text-transform: uppercase; opacity: .9; pointer-events: none; }
+  #sheet.paper .sub { padding: 0 110px 12px 16px; color: var(--dim); font-size: 16px; }
+  #sheet.paper .foot { padding: 12px 16px 0; color: var(--dim); font-size: 16px; line-height: 1.35; white-space: pre-line; }
+  #sheet.paper form { padding: 0 16px 16px; }
+  .stamp { position: absolute; right: 16px; top: 16px; transform: rotate(-8deg); padding: 4px 10px; border: 3px solid var(--amber); border-radius: 10px; color: var(--amber); font-size: 18px; font-weight: 700; line-height: 1.1; text-align: center; text-transform: uppercase; pointer-events: none; }
   .tc { width: 100%; border-collapse: collapse; font-size: 17px; }
-  .tc th { padding: 6px 10px; border-top: 2px solid #111; color: #4A4A4A; font-size: 15px; font-weight: 600; text-align: left; }
-  .tc td { padding: 9px 10px; border-top: 1px solid #BBB; font-variant-numeric: tabular-nums; }
+  .tc th { padding: 6px 10px 6px 16px; border-top: 2px solid var(--dim); color: var(--dim); font-size: 15px; font-weight: 600; text-align: left; }
+  .tc td { padding: 9px 10px 9px 16px; border-top: 1px solid var(--bezel); font-variant-numeric: tabular-nums; }
   .tc th + th, .tc td + td { padding-left: 4px; text-align: right; white-space: nowrap; }
+  .tc th:last-child, .tc td:last-child { padding-right: 16px; }
   .tc td.k { font-size: 20px; font-weight: 700; }
-  .tc .dim td { color: #4A4A4A; }
-  .tc .tot td { border-top: 2px solid #111; border-bottom: 2px solid #111; font-weight: 700; }
+  .tc .dim td { color: var(--dim); }
+  .tc .tot td { border-top: 2px solid var(--dim); border-bottom: 2px solid var(--dim); font-weight: 700; }
 
   /* incident info bubble */
   .incident { cursor: pointer; }

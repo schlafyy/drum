@@ -683,7 +683,7 @@ function summary(t) {
   ].filter(Boolean).join(', ');
   const counties = t.counties?.length && `Counties: ${t.counties.map(c => (t.fresh?.includes(c) ? `${c} (new)` : c)).join(', ')}`;
   sheet('Time card', [
-    el('li', `${stages[0]?.from ?? 'Start'} to ${t.to}, ${day}`, 'sub'),
+    el('li', `${stages[0]?.from ?? 'Start'} to ${t.to}, ${day.replace(/ /g, ' ')}`, 'sub'), // keep the date on one line
     card,
     (foot || counties) && el('li', [foot, counties].filter(Boolean).join('\n'), 'foot'),
   ].filter(Boolean), 'paper');
