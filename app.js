@@ -430,11 +430,9 @@ function showTrip(metres, seconds) {
 }
 
 // Like the last line of a distance sign: the destination, its arrival time and km.
-function showDest(left, arrive) {
-  const el = (tag, text, cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
-  const li = el('li', '', 'dest');
-  li.append(el('span', dest.name), el('b', arrive, 'num eta'), el('b', Math.max(1, Math.round(left / 1000)), 'num'), el('small', 'km'));
-  $('#towns').replaceChildren(li);
+function showDest(left, arrive) { // the odometer shares this row, so it's updated in place, not rebuilt
+  $('#deta').textContent = arrive;
+  $('#dkm').textContent = Math.max(1, Math.round(left / 1000));
 }
 
 // Altitude along the route (Open-Meteo, free, no key). Skipped quietly without signal.

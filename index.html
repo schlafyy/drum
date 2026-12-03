@@ -130,7 +130,7 @@
   .odo .w:last-child { background: linear-gradient(#9aa3ad, #EEF2F6 45%, #EEF2F6 55%, #9aa3ad); color: #111; } /* tenths wheel */
   .odo .s { display: flex; flex-direction: column; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
   .odo .s span { height: 28px; display: grid; place-content: center; font-size: 21px; font-weight: 700; }
-  #lamps { display: flex; align-items: center; gap: 6px; min-height: 34px; margin-top: 8px; overflow: hidden; }
+  #lamps { display: flex; align-items: center; gap: 6px; min-height: 34px; overflow: hidden; }
   #elev, #avg { display: flex; align-items: baseline; gap: 3px; margin-left: 4px; white-space: nowrap; color: var(--dim); } #elev .i { width: 20px; height: 20px; align-self: center; }
   #elev b, #avg b { color: var(--ink); font-size: 22px; } #elev[hidden] { display: none; }
   .lamp { display: flex; white-space: nowrap; border: 0; min-height: 30px; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 9px; background: #0b1018; color: #34435a; font-size: 15px; }
@@ -146,10 +146,9 @@
   #altpath { fill: #8A9BB333; stroke: var(--dim); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
   body.driving #alt { display: none; } /* driving: the map needs the room, altitude shows as a number by the lamps */
 
-  /* towns ahead, like a distance sign */
-  #towns { list-style: none; margin: 10px 0 0; padding: 6px 0 0; border-top: 1px solid var(--bezel); }
-  #towns li { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px; font-size: 20px; font-weight: 600; }
-  #towns li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* bottom row: km driven on the odometer, then arrival time and km to go */
+  #towns { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; padding: 8px 2px 0; border-top: 1px solid var(--bezel); }
+  #towns .grow { flex: 1; min-width: 0; white-space: nowrap; }
   #towns b { font-size: 22px; } #towns .eta { color: var(--amber); margin-right: 6px; }
 
   /* trip summary + counties map */
@@ -260,7 +259,6 @@
       <b id="speed" class="num"></b><small>km/h</small><div id="limit" class="num"></div>
     </div>
     <div id="tripc">
-      <div><span id="odo" class="odo num"></span> <small>km driven</small></div>
       <div id="lamps">
         <span id="lgps" class="lamp" data-d="-1" title="No GPS signal"><svg class="i" aria-hidden="true"><use href="#i-nogps"/></svg><span>No GPS</span></span>
         <button id="linc" class="lamp" aria-label="Traffic ahead"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><span></span></button>
@@ -277,7 +275,7 @@
     <div><b id="altmax" class="num"></b><small>highest</small></div>
     <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path id="altpath"/></svg>
   </div>
-  <ul id="towns"></ul>
+  <div id="towns"><span id="odo" class="odo num"></span><small class="grow">km driven</small><b id="deta" class="num eta"></b><b id="dkm" class="num"></b><small>km</small></div>
   <div id="choices"></div>
   <div id="btns">
     <button id="go">Go</button>

@@ -205,7 +205,7 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 - **Shield Green** (`shield-green`): European E-road numbers. Other road numbers (A, DJ) stay neutral.
 
 ### Named Rules
-**The One Backlight Rule.** Amber marks the readout the driver needs first in each panel: the turn distance in the roadbook, the arrival time on the destination line. If two amber numbers compete in one panel, one of them is wrong.
+**The One Backlight Rule.** Amber marks the readout the driver needs first in each panel: the turn distance in the roadbook, the arrival time on the trip line. If two amber numbers compete in one panel, one of them is wrong.
 
 **The Alarm Means Act Rule.** Red appears only when the driver should do something: slow down, expect a closure, end the trip. Real sign colours are the one exception, because they copy signs the driver already knows.
 
@@ -238,7 +238,7 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 Phone-only, portrait, built around a mounted iPhone (tested at 390×844 and 375×667).
 
 - **Planning:** search and menu float at the top. The binnacle at the bottom holds the gauges, the facts line (traffic delay, slowdowns, stops, LPG cost, the weather at arrival, and the first bad weather on the way in amber), pass warnings, the altitude profile, route chips and the keys.
-- **Driving:** the roadbook is docked to the top edge with this turn only. The binnacle is docked to the bottom with, in order: the dial and trip computer (the odometer on top; below it the lamps, then the altitude and the average speed as numbers); the destination line; the keys.
+- **Driving:** the roadbook is docked to the top edge with this turn only. The binnacle is docked to the bottom with, in order: the dial with the lamps beside it (then the altitude and the average speed as numbers); the trip line (odometer, arrival time, km to go); the keys.
 - The camera puts you just over halfway down the gap between the two panels, so you can see the road ahead. Map controls sit just above the binnacle (`--card-h`).
 - Inside panels the spacing runs 4 / 8 / 12 / 16px.
 
@@ -291,8 +291,8 @@ When the row is too narrow, the altitude goes first, then the average speed, the
 ### Altitude profile
 On the route preview: a filled Label Grey silhouette of the route's height with the highest point beside it, hidden on routes with less than 100 m of climb. While driving the silhouette is gone, to give the map room; the current altitude (read from the same profile) sits after the lamps as a mountain icon and a plain number, "427 m".
 
-### Destination line
-Like the last line of a Romanian distance sign: the destination with its arrival time in amber and its km. The towns ahead used to sit above it; they were dropped to give the map room.
+### Trip line
+The odometer and "km driven" on the left, the arrival time in amber and the km to go on the right. The destination's name was dropped to give the odometer this row and the map another line (the search field and the roadbook's arrival already name it). The towns ahead were dropped before that, for the same reason.
 
 ### Route chips
 Well fill, 1.5px Bezel edge, time over km; selected has an amber edge and amber time.
