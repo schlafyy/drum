@@ -1,7 +1,7 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
-  townsAlong, sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip,
+  townsAlong, sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -68,10 +68,31 @@ geo.on('geolocate', p => {
     log.last = c;
     log.top = Math.max(log.top, (c.speed ?? 0) * 3.6);
   }
-  if (log) Object.assign(log, breakClock(log, (c.speed ?? 0) > 2, now));
+  if (log) {
+    const before = log.since, stoppedAt = log.stillSince;
+    Object.assign(log, breakClock(log, (c.speed ?? 0) > 2, now));
+    if (log.since !== before) endStage(nearestTown(c) || 'Break', stoppedAt); // back on the road after a real stop
+  }
   if (c.accuracy < 200 && now - countyCheck > 20000) { countyCheck = now; visitCounty(c); }
   if (driving && trip) drive(c);
 });
+
+// Nearest town within 15 km, for naming time-card stages.
+function nearestTown(c) {
+  let best = 15000, name = null;
+  for (const [n, lat, lon] of TOWNS) {
+    const d = distance(c, { latitude: lat, longitude: lon });
+    if (d < best) { best = d; name = n; }
+  }
+  return name;
+}
+
+// Time card: a stage ends at each stop on the route and at every break of 10 minutes or more.
+function endStage(to, at = Date.now()) {
+  const s = log.stage, real = log.m - s.m > 100;
+  if (real) log.stages.push({ from: s.from, to, km: (log.m - s.m) / 1000, min: (at - s.t) / 60000 });
+  log.stage = { from: real ? to : s.from, m: log.m, t: Date.now() };
+}
 
 // Counties collected: every county you've been in with the app open.
 function visitCounty(c) {
@@ -279,6 +300,9 @@ function pick(n, fit) {
     el.className = incidentSevere(x) ? 'incident severe' : 'incident';
     el.append(icon(incidentIcon(x)));
     el.title = incidentText(x);
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', `${incidentText(x)}, show details`);
+    el.onclick = e => { e.stopPropagation(); incidentInfo(x); };
     const p = points[x.startPointIndex];
     return new maplibregl.Marker({ element: el }).setLngLat([p.longitude, p.latitude]).addTo(map);
   });
@@ -307,6 +331,21 @@ function pick(n, fit) {
     map.fitBounds(b, { padding: { top: 90, bottom: card.offsetHeight + 20, left: 40, right: 40 } });
   }
 }
+// Info bubble for an incident on the route.
+let popup = null;
+const facts = x => incidentFacts(x, trip.cum[x.endPointIndex] - trip.cum[x.startPointIndex], trip.cum[x.startPointIndex] - (trip.along ?? 0));
+function incidentInfo(x) {
+  popup?.remove();
+  const box = document.createElement('div'), title = document.createElement('b'), list = document.createElement('ul');
+  box.className = 'pop';
+  title.className = incidentSevere(x) ? 'severe' : '';
+  title.append(icon(incidentIcon(x)), incidentText(x));
+  list.append(...facts(x).map(f => Object.assign(document.createElement('li'), { textContent: f })));
+  box.append(title, list);
+  const p = trip.points[x.startPointIndex];
+  popup = new maplibregl.Popup({ offset: 20, closeButton: false, maxWidth: '260px' }).setLngLat([p.longitude, p.latitude]).setDOMContent(box).addTo(map);
+}
+
 map.on('click', 'route', e => {
   const alt = e.features[0]?.properties.alt;
   if (alt != null && !driving) pick(alt, false);
@@ -455,7 +494,8 @@ $('#go').onclick = () => {
   $('#rb').hidden = false;
   say('Starting route', true); // iPhone only allows speech after a tap: this silent sentence unlocks it
   log = { start: Date.now(), m: 0, last: null, to: dest.name, top: 0, since: Date.now(), stillSince: null,
-    eta: Date.now() + trip.time * 1000, counties: new Set(), fresh: new Set(), arrived: false };
+    eta: Date.now() + trip.time * 1000, counties: new Set(), fresh: new Set(), arrived: false,
+    stages: [], stage: { from: (here && nearestTown(here)) || 'Start', m: 0, t: Date.now() } };
   $('#odo').replaceChildren();
   setOdo($('#odo'), 0);
   if (here) visitCounty(here);
@@ -480,7 +520,9 @@ function drive(c) {
     }
   } else t.off = 0;
 
+  t.along = at.along;
   while (t.legEnds.length && at.along > t.legEnds[0] - 50) { // reached a stop
+    endStage(stops[0]?.name ?? 'Stop');
     t.legEnds.shift();
     stops.shift();
   }
@@ -509,6 +551,7 @@ function drive(c) {
   lamp.querySelector('use').setAttribute('href', `#i-${inc ? incidentIcon(inc.x) : 'car'}`);
   lamp.querySelector('span').textContent = inc ? (inc.d > 0 ? fmtDistance(inc.d) : 'here') : ''; // the icon says what it is
   lamp.title = inc ? incidentText(inc.x) : '';
+  lamp.onclick = inc ? () => toast(`${incidentText(inc.x)}: ${facts(inc.x).join(', ')}`) : null;
   $('#lbreak').classList.toggle('on', Date.now() - log.since > BREAK_AFTER);
 
   // Turn-by-turn.
@@ -577,10 +620,14 @@ $('#centre').onclick = () => {
 };
 
 $('#clear').onclick = () => {
-  const done = log && log.m > 300 && { ...log, end: Date.now() };
-  if (done) {
-    keep('trips', [{ to: log.to, date: log.start, km: log.m / 1000, min: (done.end - log.start) / 60000,
-      top: Math.round(log.top), counties: [...log.counties] }, ...load('trips')].slice(0, 100));
+  let done = null;
+  popup?.remove();
+  if (log && log.m > 300) {
+    endStage(log.arrived ? log.to : (here && nearestTown(here)) || 'End');
+    const end = Date.now();
+    done = { to: log.to, date: log.start, end, km: log.m / 1000, min: (end - log.start) / 60000, top: Math.round(log.top),
+      counties: [...log.counties], fresh: [...log.fresh], stages: log.stages, arrived: log.arrived, eta: log.eta, altMax: log.altMax };
+    keep('trips', [done, ...load('trips')].slice(0, 100));
   }
   log = dest = trip = null;
   stops = [];
@@ -601,30 +648,44 @@ $('#clear').onclick = () => {
   if (done) summary(done);
 };
 
-// End-of-trip summary.
+// End-of-trip summary as a rally time card. Also opens from Trips.
 function summary(t) {
-  const stat = (label, value, cls = '') => {
-    const li = document.createElement('li');
-    li.className = 'stat';
-    li.append(label, Object.assign(document.createElement('b'), { textContent: value, className: `num ${cls}` }));
+  const el = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
+  const stat = (label, value) => {
+    const li = el('li', '', 'stat');
+    li.append(label, el('b', value, 'num'));
     return li;
   };
-  const hours = (t.end - t.start) / 3600e3, late = Math.round((t.end - t.eta) / 60000);
-  const odo = document.createElement('span');
-  odo.className = 'odo num';
-  setOdo(odo, t.m);
-  const top = document.createElement('li');
-  top.className = 'plain';
-  top.append(odo, ' ', Object.assign(document.createElement('small'), { textContent: 'km driven' }));
-  const counties = [...t.counties].map(c => t.fresh.has(c) ? `${c} (new)` : c).join(', ');
+  const hm = min => `${Math.floor(Math.round(min) / 60)}:${String(Math.round(min) % 60).padStart(2, '0')}`;
+  const avg = (km, min) => (min > 0.5 ? String(Math.round(km / (min / 60))) : '–');
+  const row = (cells, cls = '', tag = 'td') => {
+    const tr = el('tr', '', cls);
+    tr.append(...cells.map(c => el(tag, c)));
+    return tr;
+  };
+  const stages = t.stages ?? [], breaks = t.min - stages.reduce((sum, s) => sum + s.min, 0);
+  const late = Math.round((t.end - t.eta) / 60000);
+
+  const head = el('li', '', 'plain stampbox'), odo = el('span', '', 'odo num');
+  setOdo(odo, t.km * 1000);
+  const day = new Date(t.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  head.append(el('small', `${stages[0]?.from ?? 'Start'} to ${t.to}, ${day}`), el('br'), odo, ' ', el('small', 'km driven'));
+  if (t.arrived) head.append(el('div', late > 0 ? `${late} min late` : late < 0 ? `${-late} min early` : 'On time', 'stamp'));
+
+  const table = el('table', '', 'tc');
+  table.append(
+    row(['Stage', 'km', 'time', 'km/h'], '', 'th'),
+    ...stages.map(s => row([s.from === s.to ? `Around ${s.from}` : `${s.from} to ${s.to}`, s.km.toFixed(1), hm(s.min), avg(s.km, s.min)])),
+    ...(breaks >= 1 && stages.length ? [row(['Breaks', '', hm(breaks), ''], 'dim')] : []),
+    row(['Total', t.km.toFixed(1), hm(t.min), avg(t.km, t.min)], 'tot'),
+  );
+  const card = el('li', '', 'plain');
+  card.append(table);
   sheet(t.arrived ? `${t.to}, arrived` : `Trip towards ${t.to}`, [
-    top,
-    stat('Time on the road', fmtDuration(hours * 3600)),
-    stat('Average speed', `${Math.round(t.m / 1000 / hours)} km/h`),
-    t.top > 5 && stat('Top speed', `${Math.round(t.top)} km/h`),
+    head, card,
+    t.top > 5 && stat('Top speed', `${t.top} km/h`),
     t.altMax && stat('Highest point', `${t.altMax} m`),
-    t.arrived && stat('Against the first estimate', late > 0 ? `${late} min late` : late < 0 ? `${-late} min early` : 'On time', 'am'),
-    counties && stat('Counties', counties),
+    t.counties?.length && stat('Counties', t.counties.map(c => (t.fresh?.includes(c) ? `${c} (new)` : c)).join(', ')),
   ].filter(Boolean));
 }
 
@@ -701,7 +762,7 @@ function showTrips() {
   sheet('Trips', [head, ...(trips.length ? trips.map(t => listItem(t.to, [
     new Date(t.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
     `${t.km.toFixed(1)} km`, fmtDuration(t.min * 60), `${Math.round(t.km / (t.min / 60))} km/h average`,
-  ].join(', '))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')])]);
+  ].join(', '), t.stages && (() => summary(t)))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')])]);
 }
 $('#menu').onclick = () => sheet('Drum', [
   listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),

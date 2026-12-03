@@ -125,3 +125,10 @@ test('odometer, break clock and tulips', () => {
   assert.match(tulip('ARRIVE'), /class="goal"/);
   assert.doesNotMatch(tulip('STRAIGHT'), /NaN/);
 });
+
+import { incidentFacts } from './route.js';
+test('incident info lines', () => {
+  assert.deepEqual(incidentFacts({ magnitudeOfDelay: 3, delayInSeconds: 400, effectiveSpeedInKmh: 12.4 }, 1200, 14000),
+    ['In 14.0 km', 'Major slowdown', '1.2 km long', 'Adds 7 min', 'Traffic moving at 12 km/h']);
+  assert.deepEqual(incidentFacts({ magnitudeOfDelay: 4 }, 0, 0), ['You are in it now']);
+});

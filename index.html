@@ -122,7 +122,7 @@
   .odo .s span { height: 34px; display: grid; place-content: center; font-size: 26px; font-weight: 700; }
   #avg { margin-top: 8px; } #avg b { font-size: 28px; }
   #lamps { display: flex; gap: 6px; margin-top: 8px; }
-  .lamp { display: flex; white-space: nowrap; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 9px; background: #0b1018; color: #34435a; font-size: 15px; }
+  .lamp { display: flex; white-space: nowrap; border: 0; min-height: 30px; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 9px; background: #0b1018; color: #34435a; font-size: 15px; }
   .lamp .i { width: 20px; height: 20px; }
   .lamp:not(.on) span { display: none; }
   .lamp.on { color: var(--amber); box-shadow: inset 0 0 0 1px #FFB02055; } .lamp.on .i { filter: drop-shadow(0 0 4px #FFB020aa); }
@@ -153,6 +153,27 @@
   .ro { display: block; width: 100%; height: auto; margin-bottom: 6px; }
   .ro path { fill: var(--well); stroke: var(--bezel); stroke-width: 1; }
   .ro path.on { fill: #FFB02080; stroke: var(--amber); }
+
+  /* time card: the trip in stages, like a rally time card */
+  #sheet li.stampbox { position: relative; }
+  .stamp { position: absolute; right: 4px; top: 50%; transform: translateY(-50%) rotate(-8deg); padding: 2px 10px; border: 3px solid var(--amber); border-radius: 10px; color: var(--amber); font-size: 20px; font-weight: 700; text-align: center; }
+  .tc { width: 100%; border-collapse: collapse; font-size: 17px; }
+  .tc th { padding: 6px 4px; border-bottom: 1px solid var(--bezel); color: var(--dim); font-size: 15px; font-weight: 500; text-align: left; }
+  .tc td { padding: 8px 4px; border-bottom: 1px solid var(--bezel); font-variant-numeric: tabular-nums; }
+  .tc th + th, .tc td + td { text-align: right; white-space: nowrap; }
+  .tc .dim td { color: var(--dim); }
+  .tc .tot td { border-top: 2px solid var(--bezel); border-bottom: 0; font-size: 19px; font-weight: 700; }
+
+  /* incident info bubble */
+  .incident { cursor: pointer; }
+  .maplibregl-popup-content { padding: 12px 14px; border: 1px solid var(--bezel); border-radius: 14px; background: var(--cluster); color: var(--ink); font: inherit; box-shadow: 0 6px 24px #0a0f1a73; }
+  .maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--cluster); }
+  .maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--cluster); }
+  .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--cluster); }
+  .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--cluster); }
+  .pop b { display: flex; align-items: center; gap: 8px; font-size: 19px; }
+  .pop b.severe { color: var(--alarm); }
+  .pop ul { margin: 6px 0 0; padding: 0; list-style: none; color: var(--dim); font-size: 16px; line-height: 1.4; }
 
   /* faster route, toast, sheet */
   #offer { position: fixed; left: 10px; right: 10px; top: calc(var(--rb-h, 120px) + 10px); padding: 12px 14px; border-color: var(--amber); }
@@ -217,7 +238,7 @@
       <div><span id="odo" class="odo num"></span> <small>km driven</small></div>
       <div id="avg"><b class="num"></b> <small>km/h average</small></div>
       <div id="lamps">
-        <span id="linc" class="lamp"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><span></span></span>
+        <button id="linc" class="lamp" aria-label="Traffic ahead"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><span></span></button>
         <span id="lbreak" class="lamp"><svg class="i" aria-hidden="true"><use href="#i-coffee"/></svg><span>Time for a break</span></span>
       </div>
     </div>

@@ -173,3 +173,14 @@ export function tulip(maneuver = '') {
   return (round ? '<circle class="ring" cx="30" cy="30" r="11"/>' : Math.abs(a) > 0.1 ? '<path class="other" d="M30 30V6"/>' : '')
     + `<path class="road" d="M30 56V${30 + r} ${out}"/><path class="head" d="${head}"/><circle class="dot" cx="30" cy="56" r="4"/>`;
 }
+
+// What a traffic section means for you, as short lines for the info bubble.
+export function incidentFacts(s, lengthM, aheadM) {
+  return [
+    aheadM > 50 ? `In ${fmtDistance(aheadM)}` : 'You are in it now',
+    s.magnitudeOfDelay >= 1 && s.magnitudeOfDelay <= 3 && `${['Minor', 'Moderate', 'Major'][s.magnitudeOfDelay - 1]} slowdown`,
+    lengthM >= 50 && `${fmtDistance(lengthM)} long`,
+    s.delayInSeconds >= 60 && `Adds ${fmtDuration(s.delayInSeconds)}`,
+    s.effectiveSpeedInKmh > 0 && `Traffic moving at ${Math.round(s.effectiveSpeedInKmh)} km/h`,
+  ].filter(Boolean);
+}

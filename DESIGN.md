@@ -290,7 +290,13 @@ Well fill, 1.5px Bezel edge, time over km; selected has an amber edge and amber 
 - **Search:** a Cluster panel, Dial White 19px text, Label Grey placeholder "Where to?", amber caret, a Label Grey line × to clear.
 
 ### Sheets (menu, fuel, trips, trip summary)
-A Cluster dialog with list rows divided by Bezel. The trip summary opens with the odometer, then label/value rows; "Against the first estimate" is the one amber value. Trips opens with a map of Romania's 42 counties, visited ones filled amber.
+A Cluster dialog with list rows divided by Bezel. Trips opens with a map of Romania's 42 counties, visited ones filled amber; tapping a trip reopens its time card.
+
+### Time card (signature)
+The end-of-trip summary, after a rally time card: the odometer, then a table of stages (a stage ends at each stop on the route and at every break of 10 minutes or more, named after the nearest town), a Breaks row in Label Grey, and a bold Total row. If you arrived, a rotated amber stamp says how early or late you were against the first estimate; it is the card's one amber value.
+
+### Incident info bubble
+Tapping an incident badge on the map, or the lit traffic lamp, gives its details: how far ahead, how bad, how long, how much time it adds, and how fast traffic moves there. The bubble is a Cluster panel with a 14px radius and an icon title, red for severe incidents.
 
 ### Icons
 One drawn set in `index.html`: a 24px grid, 2px round strokes and no fills, except the saved star, which fills amber. No emoji and no unicode symbols stand in for icons.
