@@ -734,8 +734,9 @@ function drive(c) {
 
 // --- Smooth follow, like Google Maps: no satellite needed, just two tricks with the GPS fixes we already get ---
 // 1. On the route, each fix is placed onto the route line, so the car stays on the road instead of GPS wobble.
-// 2. Between fixes (about one a second) the car keeps moving along the route at its current speed, every frame,
-//    and eases into the next fix's correction. The map turns with the road ahead, not the jittery GPS compass.
+// 2. Between fixes (about one a second) the car drives on along the route at a steady speed, like a real car: each fix
+//    only sets that speed (the fix's own speed, plus whatever closes the gap to it over two seconds). So GPS wobble
+//    makes it speed up or ease off a little, never jump or roll backwards. The map turns with the road ahead.
 // Off the route (a wrong turn), it glides to the raw GPS position instead.
 let glide = null, glideRaf = 0; // one animation loop at a time
 // A finger on the map pauses the camera: moving it every frame would cancel the drag or pinch in progress.
@@ -743,20 +744,21 @@ let touching = false;
 for (const t of ['touchstart', 'mousedown']) map.getCanvasContainer().addEventListener(t, () => (touching = true), { passive: true });
 for (const t of ['touchend', 'touchcancel', 'mouseup']) addEventListener(t, e => (touching = !!e.touches?.length), { passive: true });
 const arrow = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'arrow',
-  innerHTML: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 28 16 22 5 28Z"/></svg>' }), rotationAlignment: 'map', pitchAlignment: 'map' });
+  innerHTML: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 28 16 22 5 28Z"/></svg>' }), rotationAlignment: 'map', pitchAlignment: 'map',
+  subpixelPositioning: true }); // otherwise it moves in whole-pixel steps
 function glideFix(c, at, v) {
   const now = performance.now(), g = glide;
   const on = at.offBy < Math.max(35, c.accuracy ?? 0);
+  // the GPS's own speed (from Doppler: steadier than position changes); the simulator's fixes come sped up
+  const speed = c.speed >= 0 ? c.speed * (sim ? sim.speedUp : 1) : g && g.trip === trip ? Math.max(0, (at.along - g.fix) / ((now - g.t) / 1000)) : 0;
   if (!g || g.trip !== trip) { // first fix, or a new route (its distances start again from 0)
-    glide = { trip, last: at.along, shown: at.along, speed: g?.speed ?? (c.speed || 0), t: now, frame: now, bearing: map.getBearing(), zoom: map.getZoom(),
-      lat: c.latitude, lon: c.longitude, on, raw: c, v, pad: camPadding() };
+    glide = { trip, shown: at.along, vel: speed, frame: now, bearing: map.getBearing(), zoom: map.getZoom(), lat: c.latitude, lon: c.longitude };
     glideRaf ||= requestAnimationFrame(glideFrame);
-    return;
   }
-  const dt = (now - g.t) / 1000;
-  // speed along the route from the last two fixes (also right for the simulator's sped-up fixes); stopped means stopped
-  if (dt > .2) g.speed = c.speed != null && c.speed < .5 ? 0 : .5 * g.speed + .5 * Math.max(0, (at.along - g.last) / dt);
-  Object.assign(g, { last: at.along, t: now, on, raw: c, v, pad: camPadding() });
+  const G = glide, gap = at.along - G.shown;
+  if (!on || !G.on || Math.abs(gap) > Math.max(200, speed * 3)) G.shown = at.along; // off the route, back on it, or a GPS leap: no racing
+  // close the gap over 2 s while keeping the fix's speed; never backwards (ahead of the fix: just slower)
+  Object.assign(G, { fix: at.along, speed, want: Math.max(0, speed + (at.along - G.shown) / 2), t: now, on, raw: c, v, pad: camPadding() });
 }
 function glideFrame(now) {
   const g = glide;
@@ -764,9 +766,10 @@ function glideFrame(now) {
   if (g.trip !== trip) { glideRaf = requestAnimationFrame(glideFrame); return; } // a new route: wait for its first fix
   const k = s => 1 - Math.exp(-(now - g.frame) / 1000 / s); // smoothing over about s seconds
   const end = trip.cum.at(-1);
-  // where the car should be by now: the last fix plus its speed, at most 1.5 s ahead (GPS lost: it stops, doesn't drive on)
-  const target = Math.min(end, g.last + g.speed * Math.min((now - g.t) / 1000, 1.5));
-  g.shown += (target - g.shown) * k(.25);
+  // the speed this frame: closing in on the fix for 2 s, then the fix's speed; no fix for 3 s (tunnel): ease to a stop, don't guess
+  const since = (now - g.t) / 1000, want = since < 2 ? g.want : since < 3 ? g.speed : 0;
+  g.vel += (want - g.vel) * k(.2); // speed changes ease in, like a car's
+  g.shown = Math.min(end, g.shown + g.vel * (now - g.frame) / 1000);
   let heading;
   if (g.on) {
     const p = pointAt(trip.points, trip.cum, g.shown), ahead = pointAt(trip.points, trip.cum, Math.min(end, g.shown + 30));
