@@ -8,17 +8,6 @@ const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
 const REFRESH_MS = 5 * 60 * 1000; // re-check traffic every 5 minutes while driving
 const ROUTE_PARAMS = `traffic=true&sectionType=traffic&sectionType=speedLimit&instructionsType=text&language=${LANG}`;
 const $ = s => document.querySelector(s);
-
-// iOS home-screen apps are sometimes laid out shorter than the screen (by about the status bar),
-// leaving a strip at the bottom. Measure it and let the map and bottom panel reach the real edge.
-if (navigator.standalone) {
-  const gap = () => {
-    const tall = matchMedia('(orientation: portrait)').matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    document.documentElement.style.setProperty('--gap', `${Math.max(0, Math.min(80, tall - innerHeight))}px`); // shortcut: capped at 80px so a wrong reading can't wreck the layout
-  };
-  gap();
-  addEventListener('resize', gap);
-}
 const q = $('#q'), results = $('#results'), card = $('#card');
 const load = k => JSON.parse(localStorage[k] || '[]');
 const keep = (k, v) => (localStorage[k] = JSON.stringify(v));
