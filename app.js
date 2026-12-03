@@ -207,6 +207,7 @@ function listItem(main, sub, onTap, extra) {
 }
 
 function sheet(title, items, look = '') {
+  $('#toast').hidden = true; // a "Looking for…" message is done once its sheet opens
   const d = $('#sheet');
   if (d.open) d.close();
   d.className = `panel ${look}`;
@@ -746,6 +747,7 @@ for (const t of ['touchend', 'touchcancel', 'mouseup']) addEventListener(t, e =>
 const arrow = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'arrow',
   innerHTML: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 28 16 22 5 28Z"/></svg>' }), rotationAlignment: 'map', pitchAlignment: 'map',
   subpixelPositioning: true }); // otherwise it moves in whole-pixel steps
+Object.entries({ role: 'img', 'aria-label': 'Your car' }).forEach(([k, v]) => arrow.getElement().setAttribute(k, v)); // MapLibre calls every marker a button
 function glideFix(c, at, v) {
   const now = performance.now(), g = glide;
   const on = at.offBy < Math.max(35, c.accuracy ?? 0);

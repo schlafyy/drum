@@ -141,6 +141,7 @@
   #elev b, #avg b { color: var(--ink); font-size: 22px; } #elev[hidden] { display: none; }
   .lamp { display: flex; white-space: nowrap; border: 0; min-height: 30px; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 9px; background: #0b1018; color: #34435a; font-size: 15px; }
   .lamp .i { width: 20px; height: 20px; }
+  .lamp { position: relative; } .lamp::before { content: ''; position: absolute; inset: -8px 0; } /* taller tap area, same look */
   .lamp:not(.on), .lamp.short span { display: none; } /* like a car's tell-tales: invisible until they have something to say */
   .lamp.on { color: var(--amber); box-shadow: inset 0 0 0 1px #FFB02055; } .lamp.on .i { filter: drop-shadow(0 0 4px #FFB020aa); }
   .lamp.on.severe { color: var(--alarm); box-shadow: inset 0 0 0 1px #FF4D4D55; } .lamp.on.severe .i { filter: drop-shadow(0 0 4px #FF4D4Daa); }
@@ -154,7 +155,8 @@
 
   /* bottom row: km driven on the odometer, then arrival time and km to go */
   #towns { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; padding: 8px 2px 0; border-top: 1px solid var(--bezel); }
-  #towns .grow { flex: 1; min-width: 0; white-space: nowrap; }
+  #towns .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+  @media (max-width: 359px) { #towns .grow { visibility: hidden; } } /* narrow phones: the odometer speaks for itself */
   #towns b { font-size: 22px; } #towns .eta { color: var(--amber); margin-right: 6px; }
 
   /* trip summary + counties map */
@@ -205,11 +207,13 @@
   #sheet form button { width: 100%; margin-top: 12px; min-height: 48px; border: 1px solid var(--bezel); border-radius: 14px; background: var(--well); font-weight: 700; }
 
   .incident { width: 30px; height: 30px; display: grid; place-content: center; border-radius: 50%; background: var(--amber); color: var(--cluster); border: 2px solid var(--cluster); box-shadow: 0 2px 6px #0a0f1a80; }
+  .incident::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; } /* a 52px tap area around the 34px marker */
   .incident.severe { background: var(--alarm); color: #fff; }
   .incident .i { width: 18px; height: 18px; stroke-width: 2.4; }
   #warn .i { width: 18px; height: 18px; margin: -3px 6px 0 0; }
   .maplibregl-ctrl-bottom-right { bottom: calc(max(var(--card-h, 0px), env(safe-area-inset-bottom)) + 10px); }
-  .maplibregl-ctrl-group { background: var(--cluster); border: 1px solid var(--bezel); border-radius: 14px; }
+  .maplibregl-ctrl-group { background: linear-gradient(#2a384c, #1e2938); border: 1px solid #384a63; border-bottom-width: 3px; border-radius: 14px; box-shadow: 0 6px 24px #0a0f1a73; } /* the same keycap as the side keys */
+  .maplibregl-ctrl-group button { width: 50px; height: 50px; } .maplibregl-ctrl-group button .maplibregl-ctrl-icon { background-size: 34px; } /* the locate key, as big as the others */
   .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); } /* white icons, blue stays blue */
   @media (prefers-reduced-motion: reduce) { .odo .s, #segs path { transition: none; } }
 </style>

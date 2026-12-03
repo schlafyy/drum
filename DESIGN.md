@@ -282,6 +282,9 @@ Five wheels in a Gauge Black recess: four km digits on black wheels, then the te
 ### Car arrow and smooth follow
 While driving, you are a 40px Dial White arrow with a Cluster outline, lying flat on the map and pointing along the road (the GPS dot is hidden). It glides every frame like Google Maps: each GPS fix is placed onto the route line, and the arrow drives along it at a steady speed like a real car: a fix only sets that speed (the GPS speed, plus whatever closes the gap to the fix over 2 s), and speed changes ease in. GPS wobble makes it speed up or ease off slightly, never jump or roll backwards. With no fix for 3 s (a tunnel) it eases to a stop rather than guess. The camera turns with the road 30 m ahead, not the GPS compass, so turns start smoothly. Off the route it glides to the raw GPS position. A finger on the map pauses the camera; a drag stops it following until Re-centre. While driving, buildings lie flat (no 3D): they cost the most to draw on a tilted map and hide the road ahead.
 
+### Tap areas
+Everything tappable is at least 50px for a finger in a moving car: the side keys and the locate key share one 50px keycap. Map incident markers (34px) and the lamps (30px tall) keep their look but carry an invisible tap area (52px and 46px) through a ::before.
+
 ### Tell-tale lamps
 Invisible until lit, like a car's warning lights; each shows an icon and a distance, and a tap says more.
 - **No GPS:** a crossed-out target and "No GPS" after 12 s without a position while driving; the speed shows "–". Always first, so it keeps its words.
