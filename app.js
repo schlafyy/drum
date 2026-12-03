@@ -10,13 +10,13 @@ const REFRESH_MS = 5 * 60 * 1000; // re-check traffic every 5 minutes while driv
 const ROUTE_PARAMS = `traffic=true&sectionType=traffic&sectionType=speedLimit&sectionType=lanes&sectionType=urban&sectionType=motorway&instructionsType=text&language=${LANG}`;
 const $ = s => document.querySelector(s);
 const q = $('#q'), results = $('#results'), card = $('#card');
-const load = k => JSON.parse(localStorage[k] || '[]');
+const load = (k, empty = []) => (localStorage[k] ? JSON.parse(localStorage[k]) : empty);
 const keep = (k, v) => (localStorage[k] = JSON.stringify(v));
 // Error log: uncaught errors are kept (the last 20) and go into the "Send last drive" file.
 const logError = msg => keep('errors', [[Date.now(), String(msg).slice(0, 300)], ...load('errors')].slice(0, 20));
 addEventListener('error', e => logError(`${e.message} (${e.filename?.split('/').pop()}:${e.lineno})`));
 addEventListener('unhandledrejection', e => logError(e.reason?.stack ?? e.reason));
-const seenCounties = () => JSON.parse(localStorage.counties || '{}'); // county -> first visit time
+const seenCounties = () => load('counties', {}); // county -> first visit time
 let TOWNS = [], COUNTIES = [], CAMERAS = [];
 fetch('data/towns.json').then(r => r.json()).then(t => (TOWNS = t)).catch(() => {});
 fetch('data/counties.json').then(r => r.json()).then(c => (COUNTIES = c)).catch(() => {});
@@ -150,7 +150,7 @@ function visitCounty(c) {
   if (!name) return;
   const seen = seenCounties();
   if (!seen[name]) {
-    if (!sim) { seen[name] = Date.now(); localStorage.counties = JSON.stringify(seen); } // pretend drives don't collect counties
+    if (!sim) { seen[name] = Date.now(); keep('counties', seen); } // pretend drives don't collect counties
     log?.fresh.add(name);
   }
   log?.counties.add(name);
@@ -476,17 +476,17 @@ async function weather(t) {
 }
 
 // Trip cost on LPG: your car's use (Menu, Car) times today's LPG price around you.
-const car = () => JSON.parse(localStorage.car || '{}');
+const car = () => load('car', {});
 function tripCost(metres) {
-  const { lpg } = car(), price = JSON.parse(localStorage.lpgPrice || 'null')?.v;
+  const { lpg } = car(), price = load('lpgPrice', null)?.v;
   return lpg && price ? Math.round(metres / 1000 * lpg / 100 * price) : 0;
 }
 async function lpgPrice() {
-  const old = JSON.parse(localStorage.lpgPrice || 'null');
+  const old = load('lpgPrice', null);
   if (!car().lpg || !here || (old && Date.now() - old.t < 12 * 3600e3)) return;
-  const prices = (await gasAround(here, LPG)).map(s => s.price).filter(Boolean).sort((a, b) => a - b);
-  if (prices.length) localStorage.lpgPrice = JSON.stringify({ v: prices[Math.floor(prices.length / 2)], t: Date.now() }); // the middle price nearby
+  keepLpgPrice((await gasAround(here, LPG)).map(s => s.price).filter(Boolean));
 }
+const keepLpgPrice = prices => prices.length && keep('lpgPrice', { v: prices.sort((a, b) => a - b)[prices.length >> 1], t: Date.now() }); // the middle price
 
 function drawAlt() {
   const e = trip?.alt, lo = e && Math.min(...e), hi = e && Math.max(...e);
@@ -611,7 +611,6 @@ function startDrive(old) {
   setOdo($('#odo'), log.m);
   if (here) visitCounty(here);
   if (choices.length > 1) { choices = [choices[chosen]]; pick(0, false); } // drop the grey alternatives
-  unfollow();
   if (Date.now() - trip.at > 120000) refresh().catch(() => {}); // route was planned a while ago: fresh traffic
   if (here) drive(here);
   saveDrive();
@@ -951,7 +950,7 @@ $('#fuel').onclick = async () => {
   }));
   const found = fuelAhead([...all.values()], trip.points, trip.cum, trip.i);
   const lei = v => `${v.toFixed(2)} lei`, cheapest = Math.min(...found.map(s => s.lpg));
-  if (found.length) localStorage.lpgPrice = JSON.stringify({ v: found.map(s => s.lpg).sort((a, b) => a - b)[Math.floor(found.length / 2)], t: Date.now() });
+  keepLpgPrice(found.map(s => s.lpg));
   sheet('Petrol and LPG ahead', found.length ? found.map(s => listItem(
     found.length > 1 && s.lpg === cheapest ? [s.brand, ' ', Object.assign(document.createElement('small'), { textContent: 'cheapest LPG', className: 'cheap' })] : s.brand,
     [`In ${fmtDistance(s.ahead)}`, s.offBy > 300 && `${fmtDistance(s.offBy)} off the route`, `petrol ${lei(s.petrol)}`, `LPG ${lei(s.lpg)}`, s.addr].filter(Boolean).join(', '),
@@ -993,7 +992,7 @@ function setCar() {
     return v > 0 && v < 40 ? v : now;
   };
   const c = car();
-  localStorage.car = JSON.stringify({ lpg: ask('LPG', c.lpg), petrol: ask('Petrol', c.petrol) });
+  keep('car', { lpg: ask('LPG', c.lpg), petrol: ask('Petrol', c.petrol) });
   if (trip && !driving) showTrip(trip.total, trip.time);
   $('#menu').onclick();
 }
@@ -1140,7 +1139,7 @@ if ('serviceWorker' in navigator) {
 
 // On opening: a drive Safari interrupted (in the last 6 hours), else a backup reminder every week once you have trips.
 let active = null;
-try { active = JSON.parse(localStorage.active || 'null'); } catch {} // damaged: just don't offer it
+try { active = load('active', null); } catch {} // damaged: just don't offer it
 if (active && Date.now() - active.at < 6 * 3600e3) {
   sheet('Drive in progress', [
     listItem([icon('car', 'lead'), `Continue to ${active.dest.name}`], `${(active.log.m / 1000).toFixed(1)} km driven so far`, async () => {
