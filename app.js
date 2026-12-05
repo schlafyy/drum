@@ -744,9 +744,10 @@ let glide = null, glideRaf = 0; // one animation loop at a time
 let touching = false;
 for (const t of ['touchstart', 'mousedown']) map.getCanvasContainer().addEventListener(t, () => (touching = true), { passive: true });
 for (const t of ['touchend', 'touchcancel', 'mouseup']) addEventListener(t, e => (touching = !!e.touches?.length), { passive: true });
-const arrow = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'arrow',
-  innerHTML: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 28 16 22 5 28Z"/></svg>' }), rotationAlignment: 'map', pitchAlignment: 'map',
-  subpixelPositioning: true }); // otherwise it moves in whole-pixel steps
+// You: a small 3D-rendered car seen from behind and above, at the map camera's angle (car.png, made with kiln + Blender).
+// It stands upright facing the camera; following, the map turns so the car always drives up the screen.
+const arrow = new maplibregl.Marker({ element: Object.assign(document.createElement('img'), { className: 'car', src: 'car.png', alt: '' }),
+  rotationAlignment: 'viewport', pitchAlignment: 'viewport', subpixelPositioning: true }); // otherwise it moves in whole-pixel steps
 Object.entries({ role: 'img', 'aria-label': 'Your car' }).forEach(([k, v]) => arrow.getElement().setAttribute(k, v)); // MapLibre calls every marker a button
 function glideFix(c, at, v) {
   const now = performance.now(), g = glide;
@@ -784,7 +785,7 @@ function glideFrame(now) {
   g.bearing += (((heading - g.bearing + 540) % 360) - 180) * k(.35);
   g.zoom += ((g.v > 20 ? 15 : 16.5) - g.zoom) * k(1);
   g.frame = now;
-  arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing);
+  arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing - map.getBearing()); // 0 while following
   if (!arrow.getElement().isConnected) arrow.addTo(map);
   // jumpTo every frame also ends the locate button's own follow mode, which would pull the camera to the raw GPS
   if (following && !touching) map.jumpTo({ center: [g.lon, g.lat], bearing: g.bearing, pitch: 50, zoom: g.zoom, padding: g.pad });

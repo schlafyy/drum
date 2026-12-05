@@ -65,9 +65,8 @@
   #info { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--dim); font-size: 16px; }
   #info .late { color: var(--amber); }
   #limit.guess { opacity: .7; } /* Romania's default for the road, not a real sign: a little faded */
-  .arrow { width: 40px; height: 40px; filter: drop-shadow(0 2px 4px #0a0f1a99); } /* the car while driving, on the road */
-  .arrow svg { width: 100%; height: 100%; display: block; } .arrow path { fill: var(--ink); stroke: var(--cluster); stroke-width: 2.5; stroke-linejoin: round; }
-  body.driving .maplibregl-user-location-dot, body.driving .maplibregl-user-location-accuracy-circle, body.driving .simdot { display: none; } /* the arrow shows where you are */
+  .car { width: 32px; height: 45px; filter: drop-shadow(0 3px 3px #0a0f1a8c); } /* you, while driving: car.png is the 3x render */
+  body.driving .maplibregl-user-location-dot, body.driving .maplibregl-user-location-accuracy-circle, body.driving .simdot { display: none; } /* the car shows where you are */
   .simdot { width: 18px; height: 18px; border-radius: 50%; background: var(--amber); border: 3px solid var(--cluster); }
   body.sim .maplibregl-user-location-dot, body.sim .maplibregl-user-location-accuracy-circle { display: none; } /* the real position, ignored while simulating */
   #warn { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #FFB0201a; color: var(--amber); font-size: 15px; white-space: pre-line; }
@@ -213,7 +212,7 @@
   #warn .i { width: 18px; height: 18px; margin: -3px 6px 0 0; }
   .maplibregl-ctrl-bottom-right { bottom: calc(max(var(--card-h, 0px), env(safe-area-inset-bottom)) + 10px); }
   .maplibregl-ctrl-group { background: linear-gradient(#2a384c, #1e2938); border: 1px solid #384a63; border-bottom-width: 3px; border-radius: 14px; box-shadow: 0 6px 24px #0a0f1a73; } /* the same keycap as the side keys */
-  .maplibregl-ctrl-group button { width: 50px; height: 50px; } .maplibregl-ctrl-group button .maplibregl-ctrl-icon { background-size: 34px; } /* the locate key, as big as the others */
+  .maplibregl-ctrl-group button { width: 48px; height: 46px; } /* + the keycap border: 50x50 like the side keys */ .maplibregl-ctrl-group button .maplibregl-ctrl-icon { background-size: 34px; } /* the locate key, as big as the others */
   .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); } /* white icons, blue stays blue */
   @media (prefers-reduced-motion: reduce) { .odo .s, #segs path { transition: none; } }
 </style>
