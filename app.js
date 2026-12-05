@@ -672,7 +672,7 @@ function drive(c) {
   t.i = at.index;
 
   // Off the route for 3 GPS fixes in a row: ask for a new route (at most every 20 s).
-  if (at.offBy > Math.max(50, c.accuracy)) {
+  if (at.offBy > Math.max(50, c.accuracy) && !log.arrived) { // past the end of the route at home: no "Rerouting" back
     if (++t.off >= 3 && Date.now() - rerouted > 20000) {
       rerouted = Date.now();
       say('Rerouting');
@@ -825,7 +825,10 @@ function glideFix(c, at, v) {
 function glideFrame(now) {
   const g = glide;
   if (!driving) { glide = null; glideRaf = 0; arrow.remove(); return; }
-  if (g.trip !== trip) { glideRaf = requestAnimationFrame(glideFrame); return; } // a new route: wait for its first fix
+  if (g.trip !== trip) { // a new route (fresh traffic every 5 min, a reroute): carry on from where the car is, same speed
+    const at = locate(trip.points, trip.cum, { latitude: g.lat, longitude: g.lon }); // waiting for a fix froze it, then it lurched
+    Object.assign(g, { trip, shown: at.along, fix: at.along, want: g.vel, speed: g.vel, t: now, on: at.offBy < 25, blend: true });
+  }
   const k = s => 1 - Math.exp(-(now - g.frame) / 1000 / s); // smoothing over about s seconds
   const end = trip.cum.at(-1);
   // the speed this frame: closing in on the fix for 2 s, then the fix's speed; no fix for 3 s (tunnel): ease to a stop, don't guess

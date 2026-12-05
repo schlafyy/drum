@@ -4,7 +4,7 @@
 // Map style and sprites (other sites): network first, saved copy after 4 s or offline.
 // Map tiles + fonts (.pbf): cache first, so areas you've viewed work without signal.
 // TomTom and the fuel price monitor (live data): never cached.
-const VERSION = '6286568753'; // run `node stamp.mjs` before each commit; a test checks it's current
+const VERSION = 'a1e9eb4cf5'; // run `node stamp.mjs` before each commit; a test checks it's current
 const APP = `app-${VERSION}`, TILES = 'tiles-v1';
 const FILES = ['./', 'index.html', 'app.js', 'route.js', 'data/towns.json', 'data/counties.json', 'data/cameras.json', 'manifest.webmanifest', 'icon-180.png', 'car.png',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/fonts/fonts.css', 'vendor/fonts/barlow-sc-500-latin.woff2', 'vendor/fonts/barlow-sc-600-latin.woff2', 'vendor/fonts/barlow-sc-700-latin.woff2'];
