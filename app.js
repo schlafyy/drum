@@ -1,8 +1,8 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
-  sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead, sightsQuery, sightsAhead, townsOn, viaTowns,
-  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments, bearing, limitAt, rankVoices, voiceQuality, splitNames, spokenText, nightStyle,
+  sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead, townsOn, pickCategories, hoursText,
+  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, bearing, limitAt, rankVoices, voiceQuality, splitNames, spokenText, nightStyle,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -66,9 +66,10 @@ let routeData = routeFeatures([]);
 const lineWidth = extra => ['interpolate', ['exponential', 1.5], ['zoom'],
   8, ['case', ['has', 'alt'], 3 + extra, 5 + extra], 13, ['case', ['has', 'alt'], 5.5 + extra, 8.5 + extra],
   16, ['case', ['has', 'alt'], 10 + extra, 16 + extra], 19, ['case', ['has', 'alt'], 18 + extra, 30 + extra]];
-let drivenData = routeFeatures([]);
+let drivenData = routeFeatures([]), townData = routeFeatures([]);
 map.on('style.load', () => { // first load and after every day/night switch
   map.addSource('route', { type: 'geojson', data: routeData });
+  map.addSource('towns', { type: 'geojson', data: townData });
   map.addSource('driven', { type: 'geojson', data: drivenData });
   const round = { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'z'] };
   map.addLayer({ id: 'route-edge', type: 'line', source: 'route', layout: round,
@@ -76,6 +77,12 @@ map.on('style.load', () => { // first load and after every day/night switch
   map.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': lineWidth(0) } });
   map.addLayer({ id: 'driven', type: 'line', source: 'driven', layout: round,
     paint: { 'line-color': '#7D8AA3', 'line-width': lineWidth(0) } });
+  // the towns the chosen route goes through, marked on the map (drawn on top, so they win over the map's own labels)
+  map.addLayer({ id: 'towns-dot', type: 'circle', source: 'towns',
+    paint: { 'circle-radius': 5, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#0A2259', 'circle-stroke-width': 2.5 } });
+  map.addLayer({ id: 'towns-name', type: 'symbol', source: 'towns',
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 15, 'text-offset': [0, -1.2], 'text-anchor': 'bottom', 'symbol-sort-key': ['get', 'rank'] },
+    paint: { 'text-color': '#FFFFFF', 'text-halo-color': '#0A2259', 'text-halo-width': 2 } });
   drivingMap();
 });
 // While driving: buildings lie flat (3D ones cost a lot to draw on a tilted map and hide the road ahead), and shops
@@ -88,6 +95,11 @@ function drivingMap() {
 }
 const setRoute = data => { routeData = data; map.getSource('route')?.setData(data); };
 const setDriven = data => { drivenData = data; map.getSource('driven')?.setData(data); };
+const setTowns = towns => { // the 12 biggest, so a long route isn't crowded; the biggest win when labels overlap
+  townData = { type: 'FeatureCollection', features: towns.slice(0, 12).map((t, rank) => ({ type: 'Feature', properties: { name: t.name, rank },
+    geometry: { type: 'Point', coordinates: [t.p.longitude, t.p.latitude] } })) };
+  map.getSource('towns')?.setData(townData);
+};
 // The route behind the car, up to `along` metres: drawn grey over the route.
 function showDriven(along) {
   const i = trip.cum.findIndex(c => c > along);
@@ -359,7 +371,7 @@ function pick(n, fit) {
     lanes: sections.filter(x => x.sectionType === 'LANES'),
     urban: sections.filter(x => x.sectionType === 'URBAN'),
     motorway: sections.filter(x => x.sectionType === 'MOTORWAY'),
-    cameras: [], weather: [], arrivalWx: null, via: viaTowns(TOWNS, points, cumulative(points)),
+    cameras: [], weather: [], arrivalWx: null,
     legEnds: r.legs.slice(0, -1).map(l => (legEnd += l.summary.lengthInMeters)), // where each stop is
     passes: closedPasses(points, new Date()),
     alt: null,
@@ -375,6 +387,7 @@ function pick(n, fit) {
     return [f];
   });
   setRoute({ type: 'FeatureCollection', features: [...alts, ...routeFeatures(points, trip.traffic).features] });
+  setTowns(driving ? [] : townsOn(TOWNS, points));
 
   markers.forEach(m => m.remove());
   popup?.remove(); // its incident may not be on the new route
@@ -397,15 +410,12 @@ function pick(n, fit) {
   weather(trip);
   lpgPrice().then(() => !driving && trip && showTrip(trip.total, trip.time)).catch(() => {});
   $('#warn').replaceChildren(...trip.passes.flatMap((p, k) => [k ? '\n' : '', icon('alert'), `${p.name}: ${p.note}`]));
-  // each choice names the biggest town only it goes through ("via Sibiu"), so the three are easy to tell apart
-  choices.forEach(c => (c.towns ??= townsOn(TOWNS, c.legs.flatMap(l => l.points)).map(t => t.name)));
   $('#choices').replaceChildren(...(choices.length > 1 ? choices.map((c, k) => {
     const b = document.createElement('button');
-    const time = document.createElement('b'), km = document.createElement('small'), own = c.towns.find(t => choices.every(o => o === c || !o.towns.includes(t)));
+    const time = document.createElement('b'), km = document.createElement('small');
     time.textContent = fmtDuration(c.summary.travelTimeInSeconds);
     km.textContent = `${Math.round(c.summary.lengthInMeters / 1000)} km`;
     b.append(time, km);
-    if (own) b.append(Object.assign(document.createElement('small'), { className: 'via', textContent: `via ${own}` }));
     b.className = k === n ? 'on' : '';
     b.onclick = () => pick(k, false);
     return b;
@@ -447,7 +457,6 @@ function showTrip(metres, seconds) {
   $('#garrive').textContent = arrive;
   $('#gkm').textContent = (metres / 1000).toFixed(metres < 10000 ? 1 : 0);
   const facts = [
-    trip.via.length && !driving && [`Via ${trip.via.join(', ')}`, 'via'],
     trip.delay >= 60 ? [`+${fmtDuration(trip.delay)} in traffic`, 'late'] : ['No traffic delays'],
     jams && [`${jams} slowdown${jams > 1 ? 's' : ''}`],
     stops.length && [`${stops.length} stop${stops.length > 1 ? 's' : ''}`],
@@ -550,16 +559,11 @@ function setOdo(el, m) {
   el.setAttribute('aria-label', `${(m / 1000).toFixed(1)} km`);
 }
 
-// Speed dial: arc from 0 to 140 km/h, a red tick at the limit.
-// Speed dial: the number counts 1 by 1 to each new GPS speed (like a real needle settling), and the segments follow it.
-let dialLimit = NaN, shownKmh = null, dialAnim = 0; // NaN: differs from any limit, so the first call draws the segments
+// Speed: the number counts 1 by 1 to each new GPS speed (like a real needle settling); red when over the limit.
+let dialLimit = null, shownKmh = null, dialAnim = 0;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function setDial(kmh, limit) {
-  if (limit !== dialLimit) {
-    dialLimit = limit;
-    $('#segs').innerHTML = dialSegments(limit).map(s => `<path d="${s.d}" data-from="${s.from}"${s.past ? ' class="past"' : ''}/>`).join('');
-    $('#dial').classList.toggle('limited', !!limit);
-  }
+  dialLimit = limit;
   cancelAnimationFrame(dialAnim);
   const from = shownKmh ?? kmh, t0 = performance.now(), ms = calm.matches || kmh == null || from == null ? 0 : 900;
   const frame = now => {
@@ -575,7 +579,6 @@ function paintDial(v) {
   $('#speed').textContent = v ?? '–';
   $('#dial small').textContent = over ? `+${v - dialLimit} km/h` : 'km/h';
   $('#dial').classList.toggle('over', !!over);
-  for (const p of $('#segs').children) p.classList.toggle('on', v != null && v > +p.dataset.from);
 }
 
 const shields = nums => (nums ?? []).slice(0, 3).map(n =>
@@ -644,6 +647,7 @@ function startDrive(old) {
   driving = following = true;
   document.body.classList.add('driving');
   drivingMap();
+  setTowns([]); // the road ahead matters now, not the overview
   document.body.classList.remove('free');
   $('#rb').hidden = false;
   say('Starting route', true); // iPhone only allows speech after a tap: this silent sentence unlocks it
@@ -701,8 +705,6 @@ function drive(c) {
 
   // Trip computer and tell-tale lamps.
   setOdo($('#odo'), log.m);
-  const hours = (Date.now() - log.start) / 3600e3;
-  $('#avg b').textContent = log.m > 500 ? Math.round(log.m / 1000 / hours) : '–';
   const inc = t.ahead.map(x => ({ x, d: t.cum[x.startPointIndex] - at.along })).find(o => o.d > -200 && o.d < 10000);
   const lamp = $('#linc');
   lamp.className = inc ? `lamp on${incidentSevere(inc.x) ? ' severe' : ''}` : 'lamp';
@@ -919,6 +921,7 @@ function endDrive(end = Date.now()) {
   markers = [];
   setRoute(routeFeatures([]));
   setDriven(routeFeatures([]));
+  setTowns([]);
   map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
   card.hidden = true;
   q.value = '';
@@ -1041,22 +1044,53 @@ $('#fuel').onclick = async () => {
   )) : [listItem('No station with both petrol and LPG', 'None within 5 km of your route in the next 50 km')]);
 };
 
-// Places to visit (castles, caves, parks, shooting ranges...) within 5 km of the rest of the route, from OpenStreetMap.
+// A place's sheet: what it is, its opening hours this week, and Directions / Add as a stop.
+function placeSheet(p) {
+  const h = hoursText(p.hours), rows = [];
+  if (h) {
+    const li = listItem([icon('clock', 'lead'), h.status], h.days.map(([d, t]) => `${d}  ${t}`).join('\n'));
+    li.querySelector('small').className = 'hours';
+    rows.push(li);
+  } else rows.push(listItem([icon('clock', 'lead'), 'Opening hours not known'], p.kind));
+  rows.push(listItem([icon('recenter', 'lead'), 'Directions'], dest ? 'Instead of the current route' : p.address, () => { $('#sheet').close(); go({ name: p.name, lat: p.lat, lon: p.lon }); }));
+  if (dest) rows.push(listItem([icon('plus', 'lead'), 'Add as a stop'], 'On the way to ' + dest.name, () => addStop({ name: p.name, lat: p.lat, lon: p.lon })));
+  if (p.phone) rows.push(listItem([icon('share', 'lead'), `Call ${p.phone}`], null, () => (location.href = `tel:${p.phone.replace(/[^+\d]/g, '')}`)));
+  sheet(p.name, rows);
+}
+const fromTomTom = r => ({ name: r.poi?.name ?? r.address?.freeformAddress, lat: r.position.lat, lon: r.position.lon, kind: r.poi?.categories?.[0]?.replace(/^./, c => c.toUpperCase()),
+  hours: r.poi?.openingHours, phone: r.poi?.phone, address: r.address?.freeformAddress, away: r.dist });
+
+// Places to visit (castles, caves, parks, zoos, viewpoints...) within 10 km of you, from TomTom.
+// TomTom's category numbers are looked up by name once, with the key, and kept.
+async function sightCategories() {
+  if (!localStorage.sightCats) keep('sightCats', pickCategories((await api(`search/2/poiCategories.json?language=${LANG}`)).poiCategories ?? []));
+  return load('sightCats');
+}
 $('#sights').onclick = async () => {
-  toast('Looking for places to visit…');
-  const t = trip; // asked once per route (the server can take half a minute), then only what's still ahead
-  t.sights ??= fetch('https://overpass-api.de/api/interpreter', { method: 'POST', signal: AbortSignal.timeout(90000),
-    body: new URLSearchParams({ data: sightsQuery(searchCentres(t.points, t.cum, 0, Infinity, 1500)) }) })
-    .then(res => { if (!res.ok) throw new Error(res.status); return res.json(); }).then(j => j.elements);
-  let els;
-  try { els = await t.sights; } catch { t.sights = null; return toast('Places to visit: no answer, try again'); }
-  if (t !== trip) return;
-  const found = sightsAhead(els, trip.points, trip.cum, trip.i);
-  sheet('Places to visit on the way', found.length ? found.map(s => listItem(s.name,
-    [s.kind, `in ${fmtDistance(s.ahead)}`, s.offBy > 300 && `${fmtDistance(s.offBy)} off the route`].filter(Boolean).join(', '),
-    () => addStop({ name: s.name, lat: s.lat, lon: s.lon }),
-  )) : [listItem('Nothing found', 'No castles, caves, parks or ranges within 5 km of your route')]);
+  const p = here ?? trip.points[trip.i ?? 0];
+  toast('Looking for places to visit within 10 km…');
+  let found;
+  try {
+    const cats = await sightCategories();
+    found = (await api(`search/2/nearbySearch/.json?lat=${p.latitude}&lon=${p.longitude}&radius=10000&limit=100&categorySet=${cats.map(c => c.id).join(',')}&openingHours=nextSevenDays&language=${LANG}`))
+      .results.map(fromTomTom).sort((a, b) => a.away - b.away);
+  } catch (e) { return toast(e.message); }
+  sheet('Places to visit nearby', found.length ? found.map(s => listItem(s.name, [s.kind, `${fmtDistance(s.away)} away`, hoursText(s.hours)?.status].filter(Boolean).join(', '),
+    () => placeSheet(s))) : [listItem('Nothing found', 'No castles, caves, parks, zoos or viewpoints within 10 km')]);
 };
+
+// The map's own places (shops, cafés, guesthouses...): a tap opens their sheet, with hours from TomTom when it knows them.
+map.on('click', async e => {
+  if (driving) return;
+  const layers = ['poi_r20', 'poi_r7', 'poi_r1', 'poi_transit'].filter(id => map.getLayer(id)), { x, y } = e.point;
+  const f = layers.length && map.queryRenderedFeatures([[x - 16, y - 16], [x + 16, y + 16]], { layers }).find(f => f.properties.name); // a finger-sized area
+  if (!f) return;
+  const [lon, lat] = f.geometry.coordinates, name = f.properties['name:ro'] || f.properties.name;
+  const kind = String(f.properties.subclass || f.properties.class || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+  let r = null;
+  try { r = (await api(`search/2/search/${encodeURIComponent(name)}.json?lat=${lat}&lon=${lon}&radius=400&limit=1&openingHours=nextSevenDays&language=${LANG}`)).results?.[0]; } catch {}
+  placeSheet({ name, lat, lon, kind, ...(r && { hours: r.poi?.openingHours, phone: r.poi?.phone, address: r.address?.freeformAddress }) });
+});
 
 $('#offline').onclick = async () => {
   const url = map.getSource('openmaptiles')?.tiles?.[0];

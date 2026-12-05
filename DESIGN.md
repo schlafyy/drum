@@ -28,7 +28,7 @@ typography:
     fontFeature: "tnum"
   speed:
     fontFamily: "Barlow Semi Condensed, -apple-system, system-ui, sans-serif"
-    fontSize: "32px"
+    fontSize: "52px"
     fontWeight: 700
     lineHeight: 1
     fontFeature: "tnum"
@@ -273,8 +273,8 @@ A rally roadbook docked at the top: a grid of cells split by Bezel lines.
 - **Lanes:** in the last 1.5 km before a junction with lane data, the lanes appear under this turn, left to right, split by dashed Bezel lines like road markings. Lanes to use are Dial White arrows; the others are Label Grey at 45%.
 - **Tulip:** you enter from the dot at the bottom and leave along the arrow. Turns show the road you leave as a faint stub, roundabouts a ring, U-turns a hook, arrival an amber ring.
 
-### Speed dial (signature)
-A 124px-wide arc of segments that light up like an LED bar, with the limit sign at the top right. Where TomTom has no sign for the road, the sign shows Romania's default (motorway 130, in town 50, elsewhere 90) at 70% opacity, so an estimate never passes for a real sign. The limit is always at the top of the arc, marked by a Dial White notch: five segments lead up to it (each a fifth of the limit), five more go past it to 1.5× the limit (Bezel-on-red tint until lit, then Alarm Red). The dark gaps between segments are the scale. With no known limit: seven 20 km/h segments from 0 to 140, no notch. The number counts 1 by 1 to each new GPS speed over 0.9s and the segments follow it (instant under reduced motion). More than 5 km/h over the limit, the number turns Alarm Red and the unit line becomes "+40 km/h". Nothing is spoken.
+### Speed (signature)
+A big number (52px, Dial White, Alarm Red with "+12 km/h" under it when more than 5 km/h over), with the limit sign beside it, like a car's digital speedo; no arc. The number counts 1 by 1 to each new GPS speed (900ms; instant under reduced motion). Where TomTom has no sign for the road, the sign shows Romania's default (motorway 130, in town 50, elsewhere 90) at 70% opacity, so an estimate never passes for a real sign. The rest of the row belongs to the tell-tale lamps. Average speed is not on the panel: the time card at the end gives it per stage and for the whole trip. Altitude sits in the bottom row, between the odometer and the arrival time.
 
 ### Odometer
 Five wheels in a Gauge Black recess: four km digits on black wheels, then the tenths on a silver wheel. Wheels roll forward when a digit changes (0.5s ease-out; off under reduced motion). The same odometer opens the trip summary.
@@ -286,7 +286,10 @@ Five wheels in a Gauge Black recess: four km digits on black wheels, then the te
 - **While driving:** shops and other points of interest are hidden and buildings lie flat, so roads and the route stand out.
 
 ### Places to visit
-The castle key lists places worth a stop within 5 km of the rest of the route, nearest first, from OpenStreetMap (Overpass API): castles, fortresses, caves, waterfalls, gorges, viewpoints, amusement and water parks, zoos, shooting ranges, plus ruins, monasteries, museums and attractions well known enough to have a Wikipedia entry. Romanian names, as on the signs. Tap one to add it as a stop, like a fuel station. Asked once per route (the server can take half a minute), then filtered to what's still ahead.
+The castle key lists places worth a stop within 10 km of you, nearest first, from TomTom (the app's own key): castles, forts, caves, amusement and water parks, zoos, viewpoints, natural attractions, monasteries, shooting ranges. TomTom's category numbers are looked up by name once (poiCategories) and kept. Each row says what it is, how far, and whether it's open; a tap opens its place sheet.
+
+### Place sheet
+For a place to visit, or any place the map shows (shops, cafés, guesthouses: tap its icon, with a finger-sized 32px area): whether it's open now ("Open now, until 18:00", "Closed, opens Mon 09:00"), its hours for the next seven days, one per line, then Directions (a new route there), Add as a stop (with a route open) and Call when TomTom has a phone number. Hours and phone come from TomTom, matched by name within 400 m. Map places aren't tappable while driving (they're hidden then).
 
 ### Your car and smooth follow
 While driving, you are a small 3D-rendered car (car.png, 32×45px shown, rendered at 3×): a white hatchback seen from behind and above at the map camera's 40° angle, with dark windows and red tail lights. It stands upright facing the camera; while following, the map turns so it always drives up the screen, and when the map is turned by hand it rotates to its real heading. The model is kiln code (art/car.kx.js, render steps at its end), rendered in Blender with a transparent background (the GPS dot is hidden). It glides every frame like Google Maps: each GPS fix is placed onto the route line, and the arrow drives along it at a steady speed like a real car: a fix only sets that speed (the GPS speed, plus whatever closes the gap to the fix over 2 s), and speed changes ease in. GPS wobble makes it speed up or ease off slightly, never jump or roll backwards. With no fix for 3 s (a tunnel) it eases to a stop rather than guess. At a junction the car turns where the road turns (it follows the line a few metres either side, never the road 30 m ahead, which made it slide sideways before corners), and the map turns after it, a little slower. Its speed changes no faster than a car's (4 m/s² up, 6 down), so a GPS fix that cuts a corner can't make it surge. Joining or leaving the line (within 25 m, past 50 m: in between it stays as it was), a new route, or a correction off the route is a 0.6 s glide, never a jump; off the route it carries on along the GPS heading between fixes. The camera eases onto the car when it starts following (Re-centre), jumps only from far away (Go from the overview), and eases when the panels change height. Junctions: from about 10 s before the next turn (at least 150 m) until 25 m past it, the camera zooms in a step (+1, at most 17.5) and then eases back out. The base zoom follows the car's smoothed speed (16.5 at 36 km/h and under, 15 at 79 km/h and over), never jumping between levels. The camera turns with the road under the car, not the GPS compass. Off the route it glides to the raw GPS position. A finger on the map pauses the camera; a drag stops it following until Re-centre. While driving, buildings lie flat (no 3D): they cost the most to draw on a tilted map and hide the road ahead.
@@ -301,7 +304,7 @@ Invisible until lit, like a car's warning lights; each shows an icon, what it is
 - **Speed camera:** within 1.5 km of a fixed camera on the route (OpenStreetMap data); the voice says "Speed camera" once.
 - **Weather:** rain, snow, fog or thunderstorm icon when the forecast for the road you'll reach within ~30 minutes is bad.
 - **Break:** a cup with the driving time ("2:05") after 2 hours without a 10-minute stop.
-The lamps have their own row under the altitude and average, so all of them show together; when the row fills, the farthest lamps drop their word first, then their distance too (the nearest keeps its distance).
+The lamps have the row beside the speed, so all of them show together; when the row fills, the farthest lamps drop their word first, then their distance too (the nearest keeps its distance).
 
 ### Altitude profile
 On the route preview: a filled Label Grey silhouette of the route's height with the highest point beside it, hidden on routes with less than 100 m of climb. While driving the silhouette is gone, to give the map room; the current altitude (read from the same profile) sits after the lamps as a mountain icon and a plain number, "427 m".
@@ -310,9 +313,9 @@ On the route preview: a filled Label Grey silhouette of the route's height with 
 The odometer and "km driven" on the left, the arrival time in amber and the km to go on the right. The destination's name was dropped to give the odometer this row and the map another line (the search field and the roadbook's arrival already name it). The towns ahead were dropped before that, for the same reason.
 
 ### Route chips
-Well fill, 1.5px Bezel edge, time over km, then "via" the biggest town only that route goes through ("via Sibiu"), so the choices are easy to tell apart; selected has an amber edge and amber time.
+Well fill, 1.5px Bezel edge, time over km; selected has an amber edge and amber time.
 
-Above the facts, the card names the route's biggest towns in road order ("Via Turda, Târgu Mureș, Brașov", up to three, not where it starts or ends) in Dial White semibold: towns within 1.5 km of the line, ranked by population (data/towns.json: GeoNames name, lat, lon, population).
+The towns the chosen route goes through are marked on the map itself while you choose: a white dot with a navy ring and the name in white Noto Sans Bold on a navy halo, for up to the 12 biggest (towns within 1.5 km of the line, not where it starts or ends, ranked by population from data/towns.json: GeoNames name, lat, lon, population). They're drawn above the map's own labels, the biggest winning where they overlap, and go away when you press Go.
 
 ### Inputs / Fields
 - **Search:** a Cluster panel, Dial White 19px text, Label Grey placeholder "Where to?", amber caret, a Label Grey line × to clear.

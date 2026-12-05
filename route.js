@@ -258,17 +258,6 @@ export function pointAt(points, cum, along) {
   };
 }
 
-// Speed dial segments: five lit steps up to the limit (top of the arc), five past it (to 1.5x the limit);
-// with no known limit, seven 20 km/h steps to 140. `from`: the speed that lights the segment; `past`: over the limit.
-export function dialSegments(limit) {
-  const edges = limit ? Array.from({ length: 11 }, (_, k) => k <= 5 ? limit * k / 5 : limit + limit * (k - 5) / 10)
-    : Array.from({ length: 8 }, (_, k) => k * 20);
-  const f = limit ? v => v <= limit ? v / limit / 2 : .5 + (v - limit) / limit : v => v / 140; // 0..1 along the arc
-  const pt = x => `${(70 - 60 * Math.cos(Math.PI * x)).toFixed(1)} ${(76 - 60 * Math.sin(Math.PI * x)).toFixed(1)}`;
-  const gap = .012; // the dark gaps between segments are the scale marks
-  return edges.slice(0, -1).map((a, k) => ({ from: a, past: !!limit && a >= limit, d: `M${pt(f(a) + gap)} A60 60 0 0 1 ${pt(f(edges[k + 1]) - gap)}` }));
-}
-
 // Compass bearing from a to b, in degrees (0 = north, 90 = east).
 export const bearing = (a, b) => {
   const r = Math.PI / 180;
@@ -350,44 +339,6 @@ export function nightStyle(style) {
   return { ...style, layers };
 }
 
-// Places worth a stop, from OpenStreetMap (Overpass API): [tag, value, what to call it]. Busy kinds (museums,
-// "attractions") count only when they're known well enough to have a Wikipedia/Wikidata entry.
-export const SIGHTS = [
-  ['historic', 'castle', 'Castle'], ['historic', 'fortress', 'Fortress'], ['historic', 'citadel', 'Citadel'],
-  ['historic', 'ruins', 'Ruins', true], ['historic', 'monastery', 'Monastery', true],
-  ['natural', 'cave_entrance', 'Cave'], ['tourism', 'cave', 'Cave'], ['natural', 'waterfall', 'Waterfall'], ['natural', 'gorge', 'Gorge'],
-  ['tourism', 'theme_park', 'Amusement park'], ['leisure', 'water_park', 'Water park'], ['tourism', 'zoo', 'Zoo'],
-  ['sport', 'shooting', 'Shooting range'], ['leisure', 'shooting_ground', 'Shooting range'],
-  ['tourism', 'viewpoint', 'Viewpoint'], ['tourism', 'museum', 'Museum', true], ['tourism', 'attraction', 'Attraction', true],
-];
-export function sightKind(tags) {
-  if (!tags?.name) return null;
-  const known = tags.wikidata || tags.wikipedia;
-  return SIGHTS.find(([k, v, , busy]) => tags[k] === v && (!busy || known))?.[2] ?? null;
-}
-// One Overpass query: every kind, in boxes along the line through `pts` (about 60 km each, `near` m wider all round).
-// Exact tags in a box are what Overpass looks up fast; sightsAhead then keeps only what's really within `near`.
-export function sightsQuery(pts, near = 5000) {
-  const boxes = [];
-  for (let k = 0; k < pts.length; k += 40) {
-    const part = pts.slice(k, k + 41), lats = part.map(p => p.latitude), lons = part.map(p => p.longitude);
-    const dLat = near / 111320, dLon = dLat / Math.cos(lats[0] * Math.PI / 180), f = v => v.toFixed(4);
-    boxes.push(`${f(Math.min(...lats) - dLat)},${f(Math.min(...lons) - dLon)},${f(Math.max(...lats) + dLat)},${f(Math.max(...lons) + dLon)}`);
-  }
-  const parts = boxes.flatMap(b => SIGHTS.map(([k, v, , busy]) => `nwr["${k}"="${v}"]["name"]${busy ? '["wikidata"]' : ''}(${b});`));
-  return `[out:json][timeout:25];(${parts.join('')});out center tags;`;
-}
-// Overpass elements -> sights on the road ahead, nearest first, by their Romanian names (as on the signs).
-export function sightsAhead(elements, points, cum, from, near = 5000) {
-  const seen = new Set();
-  return elements.map(e => ({ name: e.tags?.['name:ro'] || e.tags?.name, kind: sightKind(e.tags), lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon }))
-    .filter(s => s.kind && s.lat != null && !seen.has(s.name + s.kind) && seen.add(s.name + s.kind))
-    .map(s => ({ ...s, ...locate(points, cum, { latitude: s.lat, longitude: s.lon }, from) }))
-    .filter(s => s.offBy < near && s.along > cum[from])
-    .map(s => ({ ...s, ahead: s.along - cum[from] }))
-    .sort((a, b) => a.ahead - b.ahead);
-}
-
 // Towns a route goes through (within `near` m of it), biggest first, leaving out where it starts and ends.
 // `towns` is [[name, lat, lon, population], ...].
 export function townsOn(towns, points, near = 1500) {
@@ -400,8 +351,28 @@ export function townsOn(towns, points, near = 1500) {
     .filter(t => ends.every(x => distance(x, t.p) > 6000) && pts.some(x => distance(x, t.p) < near))
     .sort((a, b) => b.pop - a.pop);
 }
-// "Via" line for a route: its biggest towns (up to `n`), in the order you reach them.
-export function viaTowns(towns, points, cum, n = 3) {
-  return townsOn(towns, points).slice(0, n)
-    .map(t => ({ ...t, along: locate(points, cum, t.p, 0).along })).sort((a, b) => a.along - b.along).map(t => t.name);
+// Places to visit, as TomTom's POI category names. TomTom's numbers come from its poiCategories list
+// (needs the key), matched here by name or synonym.
+export const SIGHT_CATEGORIES = ['castle', 'fort', 'cave', 'amusement park', 'water park', 'zoo', 'scenic/panoramic view',
+  'natural attraction', 'monastery', 'shooting range'];
+export function pickCategories(list, names = SIGHT_CATEGORIES) {
+  const has = c => [c.name, ...(c.synonyms ?? [])].map(s => s.toLowerCase());
+  return list.filter(c => names.some(n => has(c).includes(n))).map(c => ({ id: c.id, name: c.name }));
+}
+
+// TomTom's openingHours (nextSevenDays) -> "Open now, until 18:00" and one line per day from today.
+export function hoursText(oh, now = new Date()) {
+  const ranges = (oh?.timeRanges ?? []).map(r => [r.startTime, r.endTime].map(t => new Date(`${t.date}T${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`)));
+  if (!ranges.length) return null;
+  const hm = d => d.toTimeString().slice(0, 5), day = d => d.toDateString();
+  const open = ranges.find(([a, b]) => a <= now && now < b), next = ranges.find(([a]) => a > now);
+  const status = open ? (open[1] - open[0] >= 86399e3 ? 'Open 24 hours' : `Open now, until ${hm(open[1])}`)
+    : next ? `Closed, opens ${day(next[0]) === day(now) ? '' : `${next[0].toLocaleDateString('en-GB', { weekday: 'short' })} `}${hm(next[0])}` : 'Closed';
+  const days = Array.from({ length: 7 }, (_, k) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k);
+    const today = ranges.filter(([a]) => day(a) === day(d));
+    return [k ? d.toLocaleDateString('en-GB', { weekday: 'short' }) : 'Today',
+      today.length ? today.map(([a, b]) => (b - a >= 86399e3 ? '24 hours' : `${hm(a)}–${hm(b)}`)).join(', ') : 'Closed'];
+  });
+  return { status, open: !!open, days };
 }

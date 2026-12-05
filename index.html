@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1A2433">
 <title>Drum</title>
 <!-- Allow-list: code only from this app; data only to the services it uses -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.tomtom.com https://api.open-meteo.com https://monitorulpreturilor.info https://overpass-api.de https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.tomtom.com https://api.open-meteo.com https://monitorulpreturilor.info https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css"><!-- MapLibre GL 5.24.1 and the font, kept here: no outside code, and no outage if a CDN is down -->
@@ -28,6 +28,7 @@
   html, body { margin: 0; height: 100%; font: 500 17px 'Barlow Semi Condensed', -apple-system, system-ui, sans-serif; color: var(--ink); }
   button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  #sheet small.hours { white-space: pre-line; } /* a week of opening hours, one day a line */
   #sheet:focus { outline: none; } /* a sheet focuses itself when it opens (autofocus), not its first row: no ring on touch */
   [hidden] { display: none !important; } /* panels set their own display, which would beat the hidden attribute */
   html { background: var(--cluster); } /* never a white strip if the page comes up short */
@@ -65,7 +66,6 @@
   #gauges div:first-child b { color: var(--amber); }
   #info { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--dim); font-size: 16px; }
   #info .late { color: var(--amber); }
-  #info .via { flex-basis: 100%; color: var(--ink); font-weight: 600; } /* the biggest towns on the way, in order */
   #limit.guess { opacity: .7; } /* Romania's default for the road, not a real sign: a little faded */
   .car { width: 32px; height: 45px; filter: drop-shadow(0 3px 3px #0a0f1a8c); } /* you, while driving: car.png is the 3x render */
   body.driving .maplibregl-user-location-dot, body.driving .maplibregl-user-location-accuracy-circle, body.driving .simdot { display: none; } /* the car shows where you are */
@@ -76,7 +76,6 @@
   #choices { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
   #choices button { flex: 1; min-width: 0; display: grid; padding: 6px 4px; border: 1.5px solid var(--bezel); border-radius: 12px; background: var(--well); font-size: 16px; white-space: nowrap; }
   #choices button.on { border-color: var(--amber); color: var(--amber); }
-  #choices .via { overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
   #btns { display: flex; gap: 8px; margin-top: 12px; }
   #btns button, #side button { flex: 1; min-height: 50px; border: 1px solid #384a63; border-bottom-width: 3px; border-radius: 14px; background: linear-gradient(#2a384c, #1e2938); font-size: 19px; font-weight: 700; }
   #btns button:active, #side button:active { border-bottom-width: 1px; transform: translateY(2px); } /* keys press down like physical buttons */
@@ -120,16 +119,12 @@
 
   /* cluster: speed dial, odometer, average, tell-tale lamps */
   #cluster { display: flex; gap: 14px; align-items: center; }
-  #dial { position: relative; flex: 0 0 124px; height: 86px; }
-  #dial svg { width: 124px; height: 74px; }
-  /* segments light up like an LED bar: five to the limit (the notch at the top), five past it in red */
-  #segs path { fill: none; stroke: var(--bezel); stroke-width: 10; transition: stroke .15s; }
-  #segs .past { stroke: #FF4D4D33; } #segs .on { stroke: var(--amber); } #segs .on.past { stroke: var(--alarm); }
-  #notch { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; } #dial:not(.limited) #notch { display: none; }
-  #speed { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 32px; line-height: 1; }
-  #dial small { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; }
+  /* speed: a big number with the limit sign beside it, like a car's digital speedo */
+  #dial { position: relative; flex: 0 0 auto; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 10px; }
+  #speed { font-size: 52px; line-height: 1; min-width: 2ch; text-align: right; }
+  #dial small { grid-column: 1; text-align: right; }
   #dial.over #speed, #dial.over small { color: var(--alarm); }
-  #limit { position: absolute; top: -6px; right: -6px; width: 36px; height: 36px; border: 4px solid #D0021B; border-radius: 50%; background: #fff; color: #111; display: grid; place-content: center; font-size: 16px; box-sizing: border-box; }
+  #limit { grid-column: 2; grid-row: 1 / 3; width: 40px; height: 40px; border: 4px solid #D0021B; border-radius: 50%; background: #fff; color: #111; display: grid; place-content: center; font-size: 16px; box-sizing: border-box; }
   #limit:empty { display: none; }
   #tripc { flex: 1; min-width: 0; }
   .odo { display: inline-flex; gap: 2px; padding: 3px; background: #0b1018; border: 1px solid var(--bezel); border-radius: 6px; vertical-align: middle; }
@@ -138,9 +133,8 @@
   .odo .s { display: flex; flex-direction: column; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
   .odo .s span { height: 28px; display: grid; place-content: center; font-size: 21px; font-weight: 700; }
   #lamps { display: flex; align-items: center; gap: 6px; min-height: 34px; overflow: hidden; }
-  #readouts { display: flex; gap: 14px; margin-bottom: 6px; }
-  #elev, #avg { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; color: var(--dim); } #elev .i { width: 20px; height: 20px; align-self: center; }
-  #elev b, #avg b { color: var(--ink); font-size: 22px; } #elev[hidden] { display: none; }
+  #elev { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; color: var(--dim); margin-right: 6px; } #elev .i { width: 18px; height: 18px; align-self: center; }
+  #elev[hidden] { display: none; }
   .lamp { display: flex; white-space: nowrap; border: 0; min-height: 30px; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 9px; background: #0b1018; color: #34435a; font-size: 15px; }
   .lamp .i { width: 20px; height: 20px; }
   .lamp { position: relative; } .lamp::before { content: ''; position: absolute; inset: -8px 0; } /* taller tap area, same look */
@@ -159,7 +153,6 @@
   /* bottom row: km driven on the odometer, then arrival time and km to go */
   #towns { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; padding: 8px 2px 0; border-top: 1px solid var(--bezel); }
   #towns .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
-  @media (max-width: 359px) { #towns .grow { visibility: hidden; } } /* narrow phones: the odometer speaks for itself */
   #towns b { font-size: 22px; } #towns .eta { color: var(--amber); margin-right: 6px; }
 
   /* trip summary + counties map */
@@ -218,7 +211,7 @@
   .maplibregl-ctrl-group { background: linear-gradient(#2a384c, #1e2938); border: 1px solid #384a63; border-bottom-width: 3px; border-radius: 14px; box-shadow: 0 6px 24px #0a0f1a73; } /* the same keycap as the side keys */
   .maplibregl-ctrl-group button { width: 48px; height: 46px; } /* + the keycap border: 50x50 like the side keys */ .maplibregl-ctrl-group button .maplibregl-ctrl-icon { background-size: 34px; } /* the locate key, as big as the others */
   .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); } /* white icons, blue stays blue */
-  @media (prefers-reduced-motion: reduce) { .odo .s, #segs path { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .odo .s { transition: none; } }
 </style>
 </head>
 <body>
@@ -267,14 +260,9 @@
   <div id="info"></div>
   <div id="cluster">
     <div id="dial">
-      <svg viewBox="0 0 140 84" aria-hidden="true"><g id="segs"></g><line id="notch" x1="70" y1="27" x2="70" y2="5"/></svg>
       <b id="speed" class="num"></b><small>km/h</small><div id="limit" class="num"></div>
     </div>
     <div id="tripc">
-      <div id="readouts">
-        <span id="elev" hidden title="Altitude"><svg class="i" aria-hidden="true"><use href="#i-peak"/></svg><b class="num"></b><small>m</small></span>
-        <span id="avg" title="Average speed"><b class="num"></b><small>km/h avg</small></span>
-      </div>
       <div id="lamps">
         <span id="lgps" class="lamp" data-d="-1" title="No GPS signal"><svg class="i" aria-hidden="true"><use href="#i-nogps"/></svg><span>No GPS</span></span>
         <button id="linc" class="lamp" aria-label="Traffic ahead"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><span></span></button>
@@ -289,7 +277,7 @@
     <div><b id="altmax" class="num"></b><small>highest</small></div>
     <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path id="altpath"/></svg>
   </div>
-  <div id="towns"><span id="odo" class="odo num"></span><small class="grow">km driven</small><b id="deta" class="num eta"></b><b id="dkm" class="num"></b><small>km</small></div>
+  <div id="towns"><span id="odo" class="odo num"></span><span class="grow"></span><span id="elev" hidden title="Altitude"><svg class="i" aria-hidden="true"><use href="#i-peak"/></svg><b class="num"></b><small>m</small></span><b id="deta" class="num eta"></b><b id="dkm" class="num"></b><small>km</small></div>
   <div id="choices"></div>
   <div id="btns">
     <button id="go">Go</button>
@@ -302,7 +290,7 @@
   <button id="mute" class="icon" aria-label="Voice on"><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg></button>
   <button id="save" class="icon" aria-label="Save this place"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
   <button id="fuel" class="icon" aria-label="Find fuel"><svg class="i" aria-hidden="true"><use href="#i-fuel"/></svg></button>
-  <button id="sights" class="icon" aria-label="Places to visit on the way"><svg class="i" aria-hidden="true"><use href="#i-castle"/></svg></button>
+  <button id="sights" class="icon" aria-label="Places to visit nearby"><svg class="i" aria-hidden="true"><use href="#i-castle"/></svg></button>
   <button id="offline" class="icon" aria-label="Save the map for offline"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></button>
 </div>
 <div id="rb" class="panel" hidden>

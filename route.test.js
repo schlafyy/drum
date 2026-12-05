@@ -188,17 +188,6 @@ test('the service worker is stamped with the current app files (run node stamp.m
   assert.equal(sw.match(/const VERSION = '([^']*)'/)[1], appVersion(sw));
 });
 
-import { dialSegments } from './route.js';
-test('speed dial segments', () => {
-  const s = dialSegments(50);
-  assert.equal(s.length, 10);
-  assert.deepEqual(s.map(x => x.from), [0, 10, 20, 30, 40, 50, 55, 60, 65, 70]);
-  assert.deepEqual(s.map(x => x.past), [false, false, false, false, false, true, true, true, true, true]);
-  assert.ok(s[4].d.endsWith(' 69.3 16.0') || /A60 60 0 0 1 6\d\.\d 1\d\.\d$/.test(s[4].d), s[4].d); // ends just before the top
-  assert.equal(dialSegments(null).length, 7);
-  assert.ok(dialSegments(130).every(x => !x.d.includes('NaN')));
-});
-
 import { bearing } from './route.js';
 test('bearing between two points', () => {
   const a = { latitude: 46, longitude: 23.6 };
@@ -275,34 +264,29 @@ test('night map recolours the day style', () => {
   assert.equal(n['building-3d']['fill-extrusion-color'], '#323D55');
 });
 
-import { sightKind, sightsQuery, sightsAhead } from './route.js';
-test('sights: kinds, query and order along the road', () => {
-  assert.equal(sightKind({ historic: 'castle', name: 'Castelul Bran' }), 'Castle');
-  assert.equal(sightKind({ historic: 'castle' }), null); // no name: nothing to show
-  assert.equal(sightKind({ tourism: 'museum', name: 'Muzeul Satului' }), null); // museums only when well known
-  assert.equal(sightKind({ tourism: 'museum', name: 'Muzeul Satului', wikidata: 'Q1' }), 'Museum');
-  assert.equal(sightKind({ sport: 'shooting', leisure: 'sports_centre', name: 'Poligon' }), 'Shooting range');
-  const q = sightsQuery([{ latitude: 45.5, longitude: 25.1 }, { latitude: 45.6, longitude: 25.2 }]);
-  assert.match(q, /nwr\["historic"="castle"\]\["name"\]\(45\.4551,25\.0359,45\.6449,25\.2641\);/); // the line's box, 5 km wider
-  assert.match(q, /nwr\["tourism"="museum"\]\["name"\]\["wikidata"\]\(/);
-  const pts = [{ latitude: 45, longitude: 25 }, { latitude: 45.1, longitude: 25 }, { latitude: 45.2, longitude: 25 }];
-  const cum = cumulative(pts);
-  const els = [
-    { tags: { name: 'Far', historic: 'castle' }, lat: 45.15, lon: 25.2 }, // ~16 km off
-    { tags: { name: 'B', natural: 'waterfall' }, lat: 45.18, lon: 25.01 },
-    { tags: { name: 'A', historic: 'castle' }, center: { lat: 45.05, lon: 24.99 } }, // a way: its centre
-    { tags: { name: 'A', historic: 'castle' }, lat: 45.05, lon: 24.99 }, // same place twice
-    { tags: { name: 'Behind', tourism: 'zoo' }, lat: 44.99, lon: 25 },
-  ];
-  assert.deepEqual(sightsAhead(els, pts, cum, 0).map(s => [s.name, s.kind]), [['A', 'Castle'], ['B', 'Waterfall']]);
-});
-
-import { townsOn, viaTowns } from './route.js';
-test('towns on a route: biggest, in road order, not the ends', () => {
+import { townsOn } from './route.js';
+test('towns on a route: biggest first, not the ends', () => {
   const pts = [], T = [['Start', 45, 25, 900000], ['Suburb', 45.03, 25, 90000], ['Small', 45.1, 25.001, 5000], ['Big', 45.3, 25.002, 200000],
     ['Mid', 45.2, 24.999, 40000], ['Off', 45.2, 25.2, 300000], ['End', 45.4, 25, 800000]];
   for (let i = 0; i <= 400; i++) pts.push({ latitude: 45 + i * .001, longitude: 25 });
   const cum = cumulative(pts);
   assert.deepEqual(townsOn(T, pts).map(t => t.name), ['Big', 'Mid', 'Small']);
-  assert.deepEqual(viaTowns(T, pts, cum, 2), ['Mid', 'Big']);
+});
+
+import { pickCategories, hoursText } from './route.js';
+test('TomTom categories by name, opening hours as text', () => {
+  const list = [{ id: 7376002, name: 'Castle', synonyms: [] }, { id: 7376, name: 'Important Tourist Attraction', synonyms: [] },
+    { id: 9902, name: 'Amusement Park', synonyms: ['theme park'] }, { id: 7315, name: 'Restaurant', synonyms: [] }, { id: 9, name: 'Range', synonyms: ['Shooting Range'] }];
+  assert.deepEqual(pickCategories(list).map(c => c.id), [7376002, 9902, 9]);
+  const t = (date, hour, minute = 0) => ({ date, hour, minute });
+  const oh = { mode: 'nextSevenDays', timeRanges: [
+    { startTime: t('2026-12-05', 9), endTime: t('2026-12-05', 18) },
+    { startTime: t('2026-12-07', 9), endTime: t('2026-12-07', 13) }, { startTime: t('2026-12-07', 14), endTime: t('2026-12-07', 18, 30) }] };
+  const at = (d, h) => new Date(`${d}T${h}:00`);
+  const sat = hoursText(oh, at('2026-12-05', '10:30')); // a Saturday
+  assert.equal(sat.status, 'Open now, until 18:00');
+  assert.deepEqual(sat.days.slice(0, 3), [['Today', '09:00–18:00'], ['Sun', 'Closed'], ['Mon', '09:00–13:00, 14:00–18:30']]);
+  assert.equal(hoursText(oh, at('2026-12-05', '19:00')).status, 'Closed, opens Mon 09:00');
+  assert.equal(hoursText(oh, at('2026-12-05', '07:00')).status, 'Closed, opens 09:00');
+  assert.equal(hoursText({ timeRanges: [] }), null);
 });
