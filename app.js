@@ -757,8 +757,8 @@ function glideFix(c, at) {
   const now = performance.now(), g = glide, acc = c.accuracy ?? 0;
   // on the route within 25 m, off it past 50 m: in between it keeps what it was, so GPS hovering at the edge can't flick it
   const on = at.offBy < (g?.on ? Math.max(50, acc) : Math.max(25, acc * .6));
-  // the GPS's own speed (from Doppler: steadier than position changes); the simulator's fixes come sped up
-  const speed = c.speed >= 0 ? c.speed * (sim ? sim.speedUp : 1) : g && g.trip === trip ? Math.max(0, (at.along - g.fix) / ((now - g.t) / 1000)) : 0;
+  // the GPS's own speed (from Doppler: steadier than position changes)
+  const speed = c.speed >= 0 ? c.speed : g && g.trip === trip ? Math.max(0, (at.along - g.fix) / ((now - g.t) / 1000)) : 0;
   if (!g || g.trip !== trip) { // first fix, or a new route (its distances start again from 0)
     glide = { trip, shown: at.along, vel: speed, frame: now, bearing: map.getBearing(), zoom: map.getZoom(), lat: g?.lat ?? c.latitude, lon: g?.lon ?? c.longitude,
       dLat: 0, dLon: 0, pad: camPadding(), padNow: g?.padNow ?? camPadding(), blend: true }; // a new route: glide from where the car was drawn
@@ -778,14 +778,14 @@ function glideFrame(now) {
     const at = locate(trip.points, trip.cum, { latitude: g.lat, longitude: g.lon }); // waiting for a fix froze it, then it lurched
     Object.assign(g, { trip, shown: at.along, fix: at.along, want: g.vel, speed: g.vel, t: now, on: at.offBy < 25, blend: true });
   }
-  const k = s => 1 - Math.exp(-(now - g.frame) / 1000 / s); // smoothing over about s seconds
+  // seconds of driving this frame: the simulator is a time-lapse, so its car smooths and accelerates like a real one, just sooner
+  const dt = (now - g.frame) / 1000 * (sim?.speedUp ?? 1), k = s => 1 - Math.exp(-dt / s); // smoothing over about s seconds
   const end = trip.cum.at(-1);
   // the speed this frame: closing in on the fix for 2 s, then the fix's speed; no fix for 3 s (tunnel): ease to a stop, don't guess
-  const since = (now - g.t) / 1000, want = since < 2 ? g.want : since < 3 ? g.speed : 0;
+  const since = (now - g.t) / 1000 * (sim?.speedUp ?? 1), want = since < 2 ? g.want : since < 3 ? g.speed : 0;
   // speed changes ease in, and no harder than a car can (4 m/s² up, 6 down): a GPS fix that cuts a corner can't make it surge
-  const dt = (now - g.frame) / 1000;
   g.vel += Math.max(-6 * dt, Math.min(4 * dt, (want - g.vel) * k(.4)));
-  g.shown = Math.min(end, g.shown + g.vel * (now - g.frame) / 1000);
+  g.shown = Math.min(end, g.shown + g.vel * dt);
   let heading, to;
   if (g.on) {
     // The route line has sharp corners (a 90° kink at a junction, a polygon round a roundabout). The car rounds them like a
@@ -1170,7 +1170,7 @@ $('#menu').onclick = () => (loadRec(), sheet('Drum', [
 let sim = null;
 const realNow = Date.now;
 function simOn(at) {
-  sim ??= { speedUp: 4, paused: false, wrong: 0, ahead: 0, timer: setInterval(simTick, 1000),
+  sim ??= { speedUp: 4, paused: false, wrong: 0, ahead: 0, timer: setInterval(simTick, 1000 / 4), // a fix per pretend second, like GPS
     dot: new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'simdot' }) }) };
   // The pretend clock runs as fast as the pretend car, so averages, arrival times and the break reminder match the drive.
   // shortcut: replaces Date.now app-wide while simulating, fine for a debug tool
@@ -1190,17 +1190,16 @@ function simOff() {
 function simTick() {
   const t = trip, p = sim.pos;
   let speed = 0;
-  if (driving) sim.ahead += (sim.speedUp - 1) * 1000; // time passes while stopped too
+  if (driving) sim.ahead += 1000 - 1000 / sim.speedUp; // each tick is a pretend second; time passes while stopped too
   if (driving && t && !sim.paused) {
     const at = locate(t.points, t.cum, p, t.i), end = t.cum.at(-1);
     speed = end - at.along > 5 ? limitAt(t, at.index).kmh / 3.6 : 0; // at the speed limit, stopped at the destination
-    const step = speed * sim.speedUp;
     if (sim.wrong > 0) { // a wrong turn: drive straight on, off the road
       sim.wrong--;
-      const h = p.heading * Math.PI / 180, m = Math.max(step, 30);
+      const h = p.heading * Math.PI / 180, m = Math.max(speed, 30);
       p.latitude += m * Math.cos(h) / 111320;
       p.longitude += m * Math.sin(h) / (111320 * Math.cos(p.latitude * Math.PI / 180));
-    } else Object.assign(p, pointAt(t.points, t.cum, Math.min(end, at.along + step)));
+    } else Object.assign(p, pointAt(t.points, t.cum, Math.min(end, at.along + speed)));
   }
   sim.dot.setLngLat([p.longitude, p.latitude]);
   onFix({ coords: { ...p, accuracy: 5, altitude: null, speed } });
@@ -1212,7 +1211,7 @@ function showDebug() {
     listItem([icon('recenter', 'lead'), sim ? 'Move me to the map centre' : 'Pretend I’m at the map centre'],
       'Real GPS is ignored until you go back to it', () => { simOn(map.getCenter()); $('#sheet').close(); toast('You’re at the map centre now'); }),
     ...(sim ? [
-      listItem([icon('car', 'lead'), `Drive at ${sim.speedUp}× speed`], 'Pick a route and tap Go: it drives itself at the speed limit. Tap to change', () => { sim.speedUp = { 1: 4, 4: 16, 16: 1 }[sim.speedUp]; showDebug(); }),
+      listItem([icon('car', 'lead'), `Drive at ${sim.speedUp}× speed`], 'Pick a route and tap Go: it drives itself at the speed limit. Tap to change', () => { sim.speedUp = { 1: 4, 4: 16, 16: 1 }[sim.speedUp]; clearInterval(sim.timer); sim.timer = setInterval(simTick, 1000 / sim.speedUp); showDebug(); }),
       listItem([icon('clock', 'lead'), sim.paused ? 'Resume driving' : 'Pause driving'], 'Stands still, as at traffic lights', () => { sim.paused = !sim.paused; showDebug(); }),
       listItem([icon('alert', 'lead'), 'Take a wrong turn'], 'While driving: leaves the route to test rerouting', () => { sim.wrong = 8; sim.pos.heading = (sim.pos.heading + 90) % 360; $('#sheet').close(); }),
       listItem([icon('close', 'lead'), 'Back to real GPS'], 'Stops pretending', () => { simOff(); $('#sheet').close(); toast('Using real GPS again'); }),
