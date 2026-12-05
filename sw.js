@@ -10,8 +10,14 @@ const FILES = ['./', 'index.html', 'app.js', 'route.js', 'data/towns.json', 'dat
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/fonts/fonts.css', 'vendor/fonts/barlow-sc-500-latin.woff2', 'vendor/fonts/barlow-sc-600-latin.woff2', 'vendor/fonts/barlow-sc-700-latin.woff2'];
 
 self.addEventListener('install', e => {
-  // no-cache: ask GitHub for the current files, not its 10-minute cached copies. Any failure: stay on the old version.
-  e.waitUntil(caches.open(APP).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))));
+  // Each file is asked for with this version's stamp (app.js?v=...): right after an update, GitHub's servers can still
+  // hand out an old copy of one file next to a new copy of another, but never for an address they haven't seen.
+  // All files download before any is saved; any failure: stay on the old version.
+  e.waitUntil(Promise.all(FILES.map(async f => {
+    const res = await fetch(`${f}?v=${VERSION}`, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`${f}: ${res.status}`);
+    return [f, res];
+  })).then(async got => { const c = await caches.open(APP); await Promise.all(got.map(([f, res]) => c.put(f, res))); }));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {
