@@ -1,8 +1,8 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
-  sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
-  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments, bearing, limitAt, rankVoices, voiceQuality, splitNames,
+  sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead, sightsQuery, sightsAhead,
+  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments, bearing, limitAt, rankVoices, voiceQuality, splitNames, spokenText, nightStyle,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -34,13 +34,17 @@ function icon(name, cls = '') {
 // --- Map: the night style from sunset to sunrise where you are (the phone's dark mode until we have a position) ---
 const dark = matchMedia('(prefers-color-scheme: dark)');
 let night = dark.matches;
-const styleUrl = () => `https://tiles.openfreemap.org/styles/${night ? 'fiord' : 'liberty'}`;
-const map = new maplibregl.Map({ container: 'map', style: styleUrl(), center: [25, 45.9], zoom: 6, pixelRatio: Math.min(devicePixelRatio, 2), // 3x screens: half the drawing work, looks the same
+// One detailed map style (OpenFreeMap "liberty"); at night it's recoloured into the cluster's navy (nightStyle).
+const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const loadStyle = () => map.setStyle(STYLE, { diff: false, transformStyle: (_, next) => (night ? nightStyle(next) : next) });
+const map = new maplibregl.Map({ container: 'map', style: { version: 8, sources: {}, layers: [] }, // the real style follows: loadStyle()
+  center: [25, 45.9], zoom: 6, pixelRatio: Math.min(devicePixelRatio, 2), // 3x screens: half the drawing work, looks the same
   attributionControl: { compact: true,
   customAttribution: 'Towns: GeoNames (CC BY). Counties: geoBoundaries (CC BY). Altitude and weather: Open-Meteo. Speed cameras: OpenStreetMap contributors' } }); // Romania
+loadStyle();
 function checkNight() {
   const now = here ? !sunUp(Date.now(), here.latitude, here.longitude) : dark.matches;
-  if (now !== night) { night = now; map.setStyle(styleUrl(), { diff: false }); }
+  if (now !== night) { night = now; loadStyle(); }
 }
 dark.addEventListener('change', checkNight);
 setInterval(checkNight, 5 * 60 * 1000);
@@ -60,32 +64,20 @@ let routeData = routeFeatures([]);
 // The route line, like a road painted on the map: a dark edge around a bright core, wider as you zoom in;
 // alternatives thinner and grey; the part already driven turns grey under the car.
 const lineWidth = extra => ['interpolate', ['exponential', 1.5], ['zoom'],
-  8, ['case', ['has', 'alt'], 2.5 + extra, 3.5 + extra], 13, ['case', ['has', 'alt'], 4.5 + extra, 6 + extra],
-  16, ['case', ['has', 'alt'], 8 + extra, 11 + extra], 19, ['case', ['has', 'alt'], 16 + extra, 22 + extra]];
+  8, ['case', ['has', 'alt'], 3 + extra, 5 + extra], 13, ['case', ['has', 'alt'], 5.5 + extra, 8.5 + extra],
+  16, ['case', ['has', 'alt'], 10 + extra, 16 + extra], 19, ['case', ['has', 'alt'], 18 + extra, 30 + extra]];
 let drivenData = routeFeatures([]);
 map.on('style.load', () => { // first load and after every day/night switch
   map.addSource('route', { type: 'geojson', data: routeData });
   map.addSource('driven', { type: 'geojson', data: drivenData });
   const round = { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'z'] };
   map.addLayer({ id: 'route-edge', type: 'line', source: 'route', layout: round,
-    paint: { 'line-color': ['case', ['has', 'alt'], '#4A5670', '#0D2A6B'], 'line-width': lineWidth(4) } });
+    paint: { 'line-color': ['case', ['has', 'alt'], '#4A5670', '#0A2259'], 'line-width': lineWidth(6) } });
   map.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': lineWidth(0) } });
   map.addLayer({ id: 'driven', type: 'line', source: 'driven', layout: round,
     paint: { 'line-color': '#7D8AA3', 'line-width': lineWidth(0) } });
-  if (night) nightMap();
   drivingMap();
 });
-// The night map, tuned to the cluster: a deeper ground and clearly lighter roads, so streets read at a glance.
-function nightMap() {
-  const paint = (id, prop, v) => map.getLayer(id) && map.setPaintProperty(id, prop, v);
-  paint('background', 'background-color', '#2B3447');
-  paint('water', 'fill-color', '#1E2738');
-  paint('building', 'fill-color', '#242C3D');
-  paint('highway_minor', 'line-color', '#56637E');
-  paint('highway_path', 'line-color', '#3F4A61');
-  for (const id of ['highway_major_casing', 'highway_motorway_casing']) paint(id, 'line-color', '#7483A2');
-  for (const id of ['highway_major_inner', 'highway_motorway_inner', 'highway_major_subtle']) paint(id, 'line-color', '#4B5874');
-}
 // While driving: buildings lie flat (3D ones cost a lot to draw on a tilted map and hide the road ahead), and shops
 // and other points of interest are hidden, so the roads and your route stand out.
 function drivingMap() {
@@ -761,12 +753,12 @@ function drive(c) {
     if (lanes) $('#lanes').innerHTML = lanes.lanes.map(laneSvg).join('');
     if (dist <= now && !t.spoken.has(k + 'now')) {
       t.spoken.add(k + 'now').add(k + 'soon');
-      say(step.message, false, [step.street, step.signpostText]);
+      say(spokenText(step.message, step.roadNumbers), false, [step.street, step.signpostText]);
     } else if (dist <= soon && dist > now * 1.5 && !t.spoken.has(k + 'soon')) {
       t.spoken.add(k + 'soon');
       say(step.instructionType === 'LOCATION_ARRIVAL'
         ? `Your destination is in ${spokenDistance(dist)}`
-        : `In ${spokenDistance(dist)}, ${step.message}`, false, [step.street, step.signpostText]);
+        : `In ${spokenDistance(dist)}, ${spokenText(step.message, step.roadNumbers)}`, false, [step.street, step.signpostText]);
     }
   } else {
     $('#ndist').replaceChildren(Object.assign(document.createElement('small'), { textContent: 'Arrived' }));
@@ -1034,6 +1026,23 @@ $('#fuel').onclick = async () => {
     [`In ${fmtDistance(s.ahead)}`, s.offBy > 300 && `${fmtDistance(s.offBy)} off the route`, `petrol ${lei(s.petrol)}`, `LPG ${lei(s.lpg)}`, s.addr].filter(Boolean).join(', '),
     () => addStop({ name: `${s.brand}, ${s.addr || 'fuel'}`, lat: s.lat, lon: s.lon }),
   )) : [listItem('No station with both petrol and LPG', 'None within 5 km of your route in the next 50 km')]);
+};
+
+// Places to visit (castles, caves, parks, shooting ranges...) within 5 km of the rest of the route, from OpenStreetMap.
+$('#sights').onclick = async () => {
+  toast('Looking for places to visit…');
+  const t = trip; // asked once per route (the server can take half a minute), then only what's still ahead
+  t.sights ??= fetch('https://overpass-api.de/api/interpreter', { method: 'POST', signal: AbortSignal.timeout(90000),
+    body: new URLSearchParams({ data: sightsQuery(searchCentres(t.points, t.cum, 0, Infinity, 1500)) }) })
+    .then(res => { if (!res.ok) throw new Error(res.status); return res.json(); }).then(j => j.elements);
+  let els;
+  try { els = await t.sights; } catch { t.sights = null; return toast('Places to visit: no answer, try again'); }
+  if (t !== trip) return;
+  const found = sightsAhead(els, trip.points, trip.cum, trip.i);
+  sheet('Places to visit on the way', found.length ? found.map(s => listItem(s.name,
+    [s.kind, `in ${fmtDistance(s.ahead)}`, s.offBy > 300 && `${fmtDistance(s.offBy)} off the route`].filter(Boolean).join(', '),
+    () => addStop({ name: s.name, lat: s.lat, lon: s.lon }),
+  )) : [listItem('Nothing found', 'No castles, caves, parks or ranges within 5 km of your route')]);
 };
 
 $('#offline').onclick = async () => {

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1A2433">
 <title>Drum</title>
 <!-- Allow-list: code only from this app; data only to the services it uses -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.tomtom.com https://api.open-meteo.com https://monitorulpreturilor.info https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.tomtom.com https://api.open-meteo.com https://monitorulpreturilor.info https://overpass-api.de https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css"><!-- MapLibre GL 5.24.1 and the font, kept here: no outside code, and no outage if a CDN is down -->
@@ -28,6 +28,7 @@
   html, body { margin: 0; height: 100%; font: 500 17px 'Barlow Semi Condensed', -apple-system, system-ui, sans-serif; color: var(--ink); }
   button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  #sheet:focus { outline: none; } /* a sheet focuses itself when it opens (autofocus), not its first row: no ring on touch */
   [hidden] { display: none !important; } /* panels set their own display, which would beat the hidden attribute */
   html { background: var(--cluster); } /* never a white strip if the page comes up short */
   #map { position: fixed; inset: 0; }
@@ -223,6 +224,7 @@
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
   <symbol id="i-fuel" viewBox="0 0 24 24"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M5 10h9M14 9h1.5A1.5 1.5 0 0 1 17 10.5v5a1.5 1.5 0 0 0 3 0V8.5L17.5 6"/></symbol>
+  <symbol id="i-castle" viewBox="0 0 24 24"><path d="M4 20V8h3v2h2V8h2v2h2V8h2v2h2V8h3v12zM10 20v-3.5a2 2 0 0 1 4 0V20M2.5 20h19"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
   <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
@@ -297,6 +299,7 @@
   <button id="mute" class="icon" aria-label="Voice on"><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg></button>
   <button id="save" class="icon" aria-label="Save this place"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
   <button id="fuel" class="icon" aria-label="Find fuel"><svg class="i" aria-hidden="true"><use href="#i-fuel"/></svg></button>
+  <button id="sights" class="icon" aria-label="Places to visit on the way"><svg class="i" aria-hidden="true"><use href="#i-castle"/></svg></button>
   <button id="offline" class="icon" aria-label="Save the map for offline"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></button>
 </div>
 <div id="rb" class="panel" hidden>
@@ -309,7 +312,7 @@
 </div>
 <div id="offer" class="panel" hidden><span></span><div><button id="take">Switch</button><button id="skip">Keep my route</button></div></div>
 <div id="toast" class="panel" hidden></div>
-<dialog id="sheet" class="panel"><h3></h3><ul></ul><form method="dialog"><button>Close</button></form></dialog>
+<dialog id="sheet" class="panel" tabindex="-1" autofocus><h3></h3><ul></ul><form method="dialog"><button>Close</button></form></dialog>
 <script src="vendor/maplibre-gl.js"></script>
 <script type="module" src="app.js"></script>
 </body>

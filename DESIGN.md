@@ -176,7 +176,7 @@ The design was chosen by mixing three explored directions: the Odometer's colour
 - Amber means "read this first"; red means "act now"; road shields keep their real colours.
 - Instruments behave like instruments: the dial's segments light up as the number counts, the odometer wheels roll forward, lamps are dark until lit.
 - Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.
-- The voice gives directions; everything else is shown, not spoken. It's the most natural English voice on the phone (Premium, then Enhanced, then basic; novelty voices never), or the one picked in Menu, Voice, and street and town names are read by a Romanian voice when the phone has one.
+- The voice gives directions; everything else is shown, not spoken. It says one name per road: "onto Calea Turzii", not "onto Calea Turzii slash DN1 slash E81" (road numbers only when there's no name, and only the first; only the first of several places on a sign). The screen keeps the whole sign. It's the most natural English voice on the phone (Premium, then Enhanced, then basic; novelty voices never), or the one picked in Menu, Voice, and street and town names are read by a Romanian voice when the phone has one.
 
 ## Colors
 
@@ -262,7 +262,7 @@ Docked panels are rounded only on the side facing the map: binnacle 28px top cor
 Solid and tactile, sized for a thumb in a moving car.
 - **Shape:** 14px radius, 50px tall minimum, 1px Key Edge with a 3px lower lip; pressed: the lip shrinks and the key drops 2px.
 - **Primary (Go):** Backlight Amber with Cluster text, Amber Edge lip. One per screen.
-- **Tools (voice, save, fuel, offline):** Key Face, a 24px line icon, 50×50, in a column on the map's left edge just above the binnacle, opposite the locate button, with the floating-panel shadow. Shown only with a route open: save and offline before Go, voice while driving, fuel in both.
+- **Tools (voice, save, fuel, places to visit, offline):** Key Face, a 24px line icon, 50×50, in a column on the map's left edge just above the binnacle, opposite the locate button, with the floating-panel shadow. Shown only with a route open: save and offline before Go, voice while driving, fuel in both.
 - **Re-centre:** a key in the binnacle row, beside End, after you drag the map while driving.
 - **End:** transparent with an Alarm Red edge and text.
 - **Focus:** 2px amber outline, offset 2px.
@@ -280,10 +280,13 @@ A 124px-wide arc of segments that light up like an LED bar, with the limit sign 
 Five wheels in a Gauge Black recess: four km digits on black wheels, then the tenths on a silver wheel. Wheels roll forward when a digit changes (0.5s ease-out; off under reduced motion). The same odometer opens the trip summary.
 
 ### Map and route line
-- **Route line:** a road painted on the map: a Route Blue (#3D7EFF) core inside a dark navy edge (#0D2A6B, 2px each side), widening with zoom (about 3.5px at z8, 6 at z13, 11 at z16, 22 at z19). Traffic delays paint the core in their colours over the same edge. Alternatives are thinner, grey (#9AA8BD) with a slate edge, and tappable.
+- **Route line:** a road painted on the map: a Route Blue (#3D7EFF) core inside a dark navy edge (#0A2259, 3px each side), widening with zoom (about 5px at z8, 8.5 at z13, 16 at z16, 30 at z19) so it's the boldest thing on the map. Traffic delays paint the core in their colours over the same edge. Alternatives are thinner, grey (#9AA8BD) with a slate edge, and tappable.
 - **Behind you:** the part of the route already driven turns grey (#7D8AA3) under the car, so the line ahead is the only blue.
-- **Night map:** OpenFreeMap "fiord", tuned to the cluster: a deeper ground (#2B3447), darker water, and clearly lighter roads (minor #56637E, major edges #7483A2), so streets read at a glance.
+- **Night map:** the same detailed OpenFreeMap "liberty" map as by day (buildings, house numbers, landmark labels), recoloured into the cluster's navy (nightStyle in route.js): ground #232C3E, water #172030, roads ranked like the day map (motorways #7484A8 brightest, minor streets #465169) on dark edges, light labels on dark halos, no relief shading. About as bright as the old "fiord", never near-black.
 - **While driving:** shops and other points of interest are hidden and buildings lie flat, so roads and the route stand out.
+
+### Places to visit
+The castle key lists places worth a stop within 5 km of the rest of the route, nearest first, from OpenStreetMap (Overpass API): castles, fortresses, caves, waterfalls, gorges, viewpoints, amusement and water parks, zoos, shooting ranges, plus ruins, monasteries, museums and attractions well known enough to have a Wikipedia entry. Romanian names, as on the signs. Tap one to add it as a stop, like a fuel station. Asked once per route (the server can take half a minute), then filtered to what's still ahead.
 
 ### Your car and smooth follow
 While driving, you are a small 3D-rendered car (car.png, 32×45px shown, rendered at 3×): a white hatchback seen from behind and above at the map camera's 40° angle, with dark windows and red tail lights. It stands upright facing the camera; while following, the map turns so it always drives up the screen, and when the map is turned by hand it rotates to its real heading. The model is kiln code (art/car.kx.js, render steps at its end), rendered in Blender with a transparent background (the GPS dot is hidden). It glides every frame like Google Maps: each GPS fix is placed onto the route line, and the arrow drives along it at a steady speed like a real car: a fix only sets that speed (the GPS speed, plus whatever closes the gap to the fix over 2 s), and speed changes ease in. GPS wobble makes it speed up or ease off slightly, never jump or roll backwards. With no fix for 3 s (a tunnel) it eases to a stop rather than guess. Joining or leaving the line (within 25 m, past 50 m: in between it stays as it was), a new route, or a correction off the route is a 0.6 s glide, never a jump; off the route it carries on along the GPS heading between fixes. The camera eases onto the car when it starts following (Re-centre), jumps only from far away (Go from the overview), and eases when the panels change height. Junctions: from about 10 s before the next turn (at least 150 m) until 25 m past it, the camera zooms in one step (to 17.5, or 16.5 at motorway speed) and then eases back out. The camera turns with the road 30 m ahead, not the GPS compass, so turns start smoothly. Off the route it glides to the raw GPS position. A finger on the map pauses the camera; a drag stops it following until Re-centre. While driving, buildings lie flat (no 3D): they cost the most to draw on a tilted map and hide the road ahead.
@@ -336,7 +339,7 @@ One drawn set in `index.html`: a 24px grid, 2px round strokes and no fills, exce
 
 ### Don't:
 - **Don't** speak anything except directions and "Rerouting". The user asked for a quiet voice.
-- **Don't** use the near-black "dark" map style. The user found it too dark, so night is "fiord".
+- **Don't** use a near-black night map (OpenFreeMap "dark"). The user found it too dark; the night map stays about as bright as "fiord".
 - **Don't** use emoji or unicode characters as icons.
 - **Don't** colour anything red that doesn't ask the driver to act, apart from copied real signs.
 - **Don't** set panel or button text below 15px. It has to read at arm's length on a mount.

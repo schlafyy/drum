@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T01:35:25.494195+00:00",
+  "generatedAt": "2026-12-05T01:52:10.962947+00:00",
   "title": "Design System: Drum",
   "extensions": {
     "colorMeta": {
@@ -420,7 +420,7 @@
       "Amber means \"read this first\"; red means \"act now\"; road shields keep their real colours.",
       "Instruments behave like instruments: the dial's segments light up as the number counts, the odometer wheels roll forward, lamps are dark until lit.",
       "Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.",
-      "The voice gives directions; everything else is shown, not spoken. It's the most natural English voice on the phone (Premium, then Enhanced, then basic; novelty voices never), or the one picked in Menu, Voice, and street and town names are read by a Romanian voice when the phone has one."
+      "The voice gives directions; everything else is shown, not spoken. It says one name per road: \"onto Calea Turzii\", not \"onto Calea Turzii slash DN1 slash E81\" (road numbers only when there's no name, and only the first; only the first of several places on a sign). The screen keeps the whole sign. It's the most natural English voice on the phone (Premium, then Enhanced, then basic; novelty voices never), or the one picked in Menu, Voice, and street and town names are read by a Romanian voice when the phone has one."
     ],
     "rules": [
       {
@@ -449,7 +449,7 @@
     ],
     "donts": [
       "Don't speak anything except directions and \"Rerouting\". The user asked for a quiet voice.",
-      "Don't use the near-black \"dark\" map style. The user found it too dark, so night is \"fiord\".",
+      "Don't use a near-black night map (OpenFreeMap \"dark\"). The user found it too dark; the night map stays about as bright as \"fiord\".",
       "Don't use emoji or unicode characters as icons.",
       "Don't colour anything red that doesn't ask the driver to act, apart from copied real signs.",
       "Don't set panel or button text below 15px. It has to read at arm's length on a mount.",

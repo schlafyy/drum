@@ -234,3 +234,58 @@ test('Romanian names are split out for the Romanian voice', () => {
     [['Turn left onto ', 'en'], ['Strada Horea', 'ro'], [' towards ', 'en'], ['Turda', 'ro']]);
   assert.deepEqual(splitNames('Rerouting', [undefined]), [['Rerouting', 'en']]);
 });
+
+import { spokenText } from './route.js';
+test('the voice says one name per road', () => {
+  assert.equal(spokenText('Turn right onto Calea Turzii/DN1/E81', ['DN1', 'E81']), 'Turn right onto Calea Turzii');
+  assert.equal(spokenText('Turn right onto DN1/E81', ['DN1', 'E81']), 'Turn right onto DN1');
+  assert.equal(spokenText('Keep left onto DN1/E60/Calea Florești towards Turda/Cluj-Napoca', ['DN1', 'E60']), 'Keep left onto Calea Florești towards Turda');
+  assert.equal(spokenText('Take the exit onto A3 towards Târgu Mureș/Sighișoara then keep left', ['A3']), 'Take the exit onto A3 towards Târgu Mureș then keep left');
+  assert.equal(spokenText('Turn left onto Strada Horea'), 'Turn left onto Strada Horea');
+  assert.equal(spokenText('Turn left onto DN1C/DN1', ['DN1C', 'DN1']), 'Turn left onto DN1C'); // DN1 inside DN1C is left alone
+});
+
+import { nightStyle } from './route.js';
+test('night map recolours the day style', () => {
+  const day = { version: 8, layers: [
+    { id: 'background', type: 'background', paint: { 'background-color': '#f8f4f0' } },
+    { id: 'natural_earth', type: 'raster', paint: {} },
+    { id: 'road_motorway_casing', type: 'line', paint: { 'line-color': '#e9ac77', 'line-width': 3 } },
+    { id: 'road_motorway', type: 'line', paint: { 'line-color': 'x' } },
+    { id: 'road_minor', type: 'line', paint: { 'line-color': '#fff' } },
+    { id: 'water', type: 'fill', paint: { 'fill-color': 'blue' } },
+    { id: 'label_city', type: 'symbol', paint: { 'text-color': '#000' } },
+    { id: 'building-3d', type: 'fill-extrusion', paint: {} }] };
+  const n = Object.fromEntries(nightStyle(day).layers.map(l => [l.id, l.paint]));
+  assert.equal(n.natural_earth, undefined); // the bright relief raster is dropped
+  assert.equal(n.background['background-color'], '#232C3E');
+  assert.equal(n.road_motorway_casing['line-color'], '#161C2A'); // edges, not the road colour
+  assert.equal(n.road_motorway_casing['line-width'], 3); // widths kept
+  assert.equal(n.road_motorway['line-color'], '#7484A8');
+  assert.equal(n.road_minor['line-color'], '#465169');
+  assert.equal(n.water['fill-color'], '#172030');
+  assert.deepEqual([n.label_city['text-color'], n.label_city['text-halo-color']], ['#D3DBE8', '#1A2131']);
+  assert.equal(n['building-3d']['fill-extrusion-color'], '#323D55');
+});
+
+import { sightKind, sightsQuery, sightsAhead } from './route.js';
+test('sights: kinds, query and order along the road', () => {
+  assert.equal(sightKind({ historic: 'castle', name: 'Castelul Bran' }), 'Castle');
+  assert.equal(sightKind({ historic: 'castle' }), null); // no name: nothing to show
+  assert.equal(sightKind({ tourism: 'museum', name: 'Muzeul Satului' }), null); // museums only when well known
+  assert.equal(sightKind({ tourism: 'museum', name: 'Muzeul Satului', wikidata: 'Q1' }), 'Museum');
+  assert.equal(sightKind({ sport: 'shooting', leisure: 'sports_centre', name: 'Poligon' }), 'Shooting range');
+  const q = sightsQuery([{ latitude: 45.5, longitude: 25.1 }, { latitude: 45.6, longitude: 25.2 }]);
+  assert.match(q, /nwr\["historic"="castle"\]\["name"\]\(45\.4551,25\.0359,45\.6449,25\.2641\);/); // the line's box, 5 km wider
+  assert.match(q, /nwr\["tourism"="museum"\]\["name"\]\["wikidata"\]\(/);
+  const pts = [{ latitude: 45, longitude: 25 }, { latitude: 45.1, longitude: 25 }, { latitude: 45.2, longitude: 25 }];
+  const cum = cumulative(pts);
+  const els = [
+    { tags: { name: 'Far', historic: 'castle' }, lat: 45.15, lon: 25.2 }, // ~16 km off
+    { tags: { name: 'B', natural: 'waterfall' }, lat: 45.18, lon: 25.01 },
+    { tags: { name: 'A', historic: 'castle' }, center: { lat: 45.05, lon: 24.99 } }, // a way: its centre
+    { tags: { name: 'A', historic: 'castle' }, lat: 45.05, lon: 24.99 }, // same place twice
+    { tags: { name: 'Behind', tourism: 'zoo' }, lat: 44.99, lon: 25 },
+  ];
+  assert.deepEqual(sightsAhead(els, pts, cum, 0).map(s => [s.name, s.kind]), [['A', 'Castle'], ['B', 'Waterfall']]);
+});

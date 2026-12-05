@@ -306,3 +306,80 @@ export function splitNames(text, names) {
   out.push([text.slice(at), 'en']);
   return out.filter(([t]) => t.trim());
 }
+
+// What the voice says for an instruction: one name per road, not the whole sign. TomTom joins names with slashes
+// ("onto Calea Turzii/DN1/E81", "onto DN1/E81", "towards Turda/Cluj-Napoca"): road numbers go when a name is left,
+// the first number stays when there's none, and of several places only the first is said. The screen keeps it all.
+export function spokenText(msg, roadNumbers = []) {
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let s = msg;
+  for (const rn of [...roadNumbers].reverse()) s = s.replace(new RegExp(`\\s*/\\s*${esc(rn)}(?![\\w-])|(?<![\\w-])${esc(rn)}\\s*/\\s*`), '');
+  return s.replace(/\/[^\s,/]+(?:\s[A-ZĂÂÎȘȚŞŢ][^\s,/]*)*/g, ''); // remaining "A/B": keep A
+}
+
+// The night map: OpenFreeMap's detailed "liberty" style recoloured into the cluster's navy (about as bright as "fiord",
+// never near-black). Roads stay ranked like the day map (motorways brightest), with dark edges, and labels are light.
+// Rules are [id contains, paint property, colour]; the first that matches a layer wins.
+const NIGHT = [
+  ['background', 'background-color', '#232C3E'],
+  ['water_name', 'text-color', '#7F95B8'], ['waterway_line_label', 'text-color', '#7F95B8'],
+  ['water', 'fill-color', '#172030'], ['waterway', 'line-color', '#1D2A3E'],
+  ['park_outline', 'line-color', '#28363C'], ['park', 'fill-color', '#243238'], ['landcover_wood', 'fill-color', '#223036'],
+  ['landcover_grass', 'fill-color', '#243238'], ['landcover_wetland', 'fill-color', '#223036'], ['landcover_ice', 'fill-color', '#2B3548'],
+  ['landcover_sand', 'fill-color', '#2C3142'], ['landuse_residential', 'fill-color', '#262F42'], ['landuse', 'fill-color', '#273340'],
+  ['aeroway_fill', 'fill-color', '#2A3346'], ['aeroway', 'line-color', '#3A4458'],
+  ['building-3d', 'fill-extrusion-color', '#323D55'], ['building', 'fill-color', '#2E3850'],
+  ['casing', 'line-color', '#161C2A'],
+  ['motorway', 'line-color', '#7484A8'], ['trunk_primary', 'line-color', '#617193'], ['secondary_tertiary', 'line-color', '#56647F'],
+  ['link', 'line-color', '#56647F'], ['minor', 'line-color', '#465169'], ['street', 'line-color', '#465169'],
+  ['service_track', 'line-color', '#3B455B'], ['path_pedestrian', 'line-color', '#354058'], ['rail', 'line-color', '#3A4356'],
+  ['boundary', 'line-color', '#5A6680'],
+  ['highway-name', 'text-color', '#A3B0C6'], ['label_', 'text-color', '#D3DBE8'], ['airport', 'text-color', '#A3B0C6'], ['poi', 'text-color', '#8D9AB0'],
+];
+export function nightStyle(style) {
+  const layers = style.layers.filter(l => l.type !== 'raster' && l.id !== 'road_area_pattern').map(l => { // no bright relief shading
+    const rule = NIGHT.find(([part, prop]) => l.id.includes(part) && prop.split('-color')[0] === ({ symbol: 'text' }[l.type] ?? l.type));
+    const paint = { ...l.paint, ...(rule && { [rule[1]]: rule[2] }) };
+    if (l.type === 'symbol') Object.assign(paint, { 'text-halo-color': '#1A2131' }, l.id.startsWith('poi') && { 'icon-opacity': 0.75 });
+    return { ...l, paint };
+  });
+  return { ...style, layers };
+}
+
+// Places worth a stop, from OpenStreetMap (Overpass API): [tag, value, what to call it]. Busy kinds (museums,
+// "attractions") count only when they're known well enough to have a Wikipedia/Wikidata entry.
+export const SIGHTS = [
+  ['historic', 'castle', 'Castle'], ['historic', 'fortress', 'Fortress'], ['historic', 'citadel', 'Citadel'],
+  ['historic', 'ruins', 'Ruins', true], ['historic', 'monastery', 'Monastery', true],
+  ['natural', 'cave_entrance', 'Cave'], ['tourism', 'cave', 'Cave'], ['natural', 'waterfall', 'Waterfall'], ['natural', 'gorge', 'Gorge'],
+  ['tourism', 'theme_park', 'Amusement park'], ['leisure', 'water_park', 'Water park'], ['tourism', 'zoo', 'Zoo'],
+  ['sport', 'shooting', 'Shooting range'], ['leisure', 'shooting_ground', 'Shooting range'],
+  ['tourism', 'viewpoint', 'Viewpoint'], ['tourism', 'museum', 'Museum', true], ['tourism', 'attraction', 'Attraction', true],
+];
+export function sightKind(tags) {
+  if (!tags?.name) return null;
+  const known = tags.wikidata || tags.wikipedia;
+  return SIGHTS.find(([k, v, , busy]) => tags[k] === v && (!busy || known))?.[2] ?? null;
+}
+// One Overpass query: every kind, in boxes along the line through `pts` (about 60 km each, `near` m wider all round).
+// Exact tags in a box are what Overpass looks up fast; sightsAhead then keeps only what's really within `near`.
+export function sightsQuery(pts, near = 5000) {
+  const boxes = [];
+  for (let k = 0; k < pts.length; k += 40) {
+    const part = pts.slice(k, k + 41), lats = part.map(p => p.latitude), lons = part.map(p => p.longitude);
+    const dLat = near / 111320, dLon = dLat / Math.cos(lats[0] * Math.PI / 180), f = v => v.toFixed(4);
+    boxes.push(`${f(Math.min(...lats) - dLat)},${f(Math.min(...lons) - dLon)},${f(Math.max(...lats) + dLat)},${f(Math.max(...lons) + dLon)}`);
+  }
+  const parts = boxes.flatMap(b => SIGHTS.map(([k, v, , busy]) => `nwr["${k}"="${v}"]["name"]${busy ? '["wikidata"]' : ''}(${b});`));
+  return `[out:json][timeout:25];(${parts.join('')});out center tags;`;
+}
+// Overpass elements -> sights on the road ahead, nearest first, by their Romanian names (as on the signs).
+export function sightsAhead(elements, points, cum, from, near = 5000) {
+  const seen = new Set();
+  return elements.map(e => ({ name: e.tags?.['name:ro'] || e.tags?.name, kind: sightKind(e.tags), lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon }))
+    .filter(s => s.kind && s.lat != null && !seen.has(s.name + s.kind) && seen.add(s.name + s.kind))
+    .map(s => ({ ...s, ...locate(points, cum, { latitude: s.lat, longitude: s.lon }, from) }))
+    .filter(s => s.offBy < near && s.along > cum[from])
+    .map(s => ({ ...s, ahead: s.along - cum[from] }))
+    .sort((a, b) => a.ahead - b.ahead);
+}
