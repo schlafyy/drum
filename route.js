@@ -22,10 +22,6 @@ export function fmtDuration(seconds) {
 
 export const fmtDistance = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
 
-export const spokenDistance = m => m < 1000
-  ? `${Math.max(50, Math.round(m / 50) * 50)} metres`
-  : `${+(m / 1000).toFixed(1)} kilometres`;
-
 // shortcut: flat-earth maths, accurate enough over the few hundred metres between route points
 const R = 6371000, RAD = Math.PI / 180;
 const xy = (p, lat0) => [p.longitude * RAD * R * Math.cos(lat0 * RAD), p.latitude * RAD * R];
@@ -272,42 +268,6 @@ export function limitAt(t, i) {
   const sign = t.limits.find(has)?.maxSpeedLimitInKmh;
   if (sign) return { kmh: sign, guess: false };
   return { kmh: t.motorway?.some(has) ? 130 : t.urban?.some(has) ? 50 : 90, guess: true };
-}
-
-// Voices, best first: iPhone's natural voices are "Premium" and "Enhanced" (a free download in Settings), the
-// built-in ones "compact". Novelty voices (Albert, Bells, Grandma...) are left out. British English first for 'en'.
-export const voiceQuality = v => (/premium/i.test(v.voiceURI + v.name) ? 3 : /enhanced|siri/i.test(v.voiceURI + v.name) ? 2 : 1);
-export const rankVoices = (voices, lang) => voices
-  .filter(v => v.lang.replace('_', '-').startsWith(lang) && !/speech\.synthesis|eloquence/i.test(v.voiceURI))
-  .sort((a, b) => voiceQuality(b) - voiceQuality(a) || (b.lang.startsWith('en-GB') - a.lang.startsWith('en-GB')));
-
-// Splits a sentence so Romanian names (streets, signposts) can be read by a Romanian voice:
-// ('Turn right onto Calea Turzii', ['Calea Turzii']) -> [['Turn right onto ', 'en'], ['Calea Turzii', 'ro']]
-export function splitNames(text, names) {
-  const found = names.filter(Boolean).map(n => [text.indexOf(n), n]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]);
-  const out = [];
-  let at = 0;
-  for (const [i, n] of found) {
-    if (i < at) continue; // overlapping names: the first one wins
-    out.push([text.slice(at, i), 'en'], [n, 'ro']);
-    at = i + n.length;
-  }
-  out.push([text.slice(at), 'en']);
-  return out.filter(([t]) => t.trim());
-}
-
-// What the voice says for an instruction: one name per road, not the whole sign. TomTom joins names with slashes
-// ("onto Calea Turzii/DN1/E81", "onto DN1 / E60 / E68", "towards Turda/Cluj-Napoca"): a street name wins over
-// road numbers, else the first number; of several places only the first. Numbers in brackets go. The screen keeps it all.
-const ROAD_NO = /^(?:A|E|DN|DJ|DC)\d+[A-Z]?$/;
-export function spokenText(msg) {
-  const word = '[A-ZĂÂÎȘȚŞŢ0-9][^\\s/,()]*', name = `${word}(?: (?:de |din |lui |la |cu |și )?${word})*`;
-  return msg
-    .replace(/\s*\((?:\s*(?:A|E|DN|DJ|DC)\d+[A-Z]?\s*[,/]?)+\)/g, '') // "DN1 (E60, E68)"
-    .replace(new RegExp(`${name}(?:\\s*/\\s*${name})+`, 'g'), chain => {
-      const parts = chain.split(/\s*\/\s*/);
-      return parts.find(p => !ROAD_NO.test(p)) ?? parts[0];
-    });
 }
 
 // The night map: OpenFreeMap's detailed "liberty" style recoloured into the cluster's navy (about as bright as "fiord",

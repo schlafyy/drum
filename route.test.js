@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { routeFeatures, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance, incidentText, incidentIcon, closedPasses, tilesAlong, turnAngle, gaugeTime } from './route.js';
+import { routeFeatures, fmtDuration, fmtDistance, cumulative, locate, distance, incidentText, incidentIcon, closedPasses, tilesAlong, turnAngle, gaugeTime } from './route.js';
 
 const pts = [0, 1, 2, 3, 4].map(i => ({ latitude: 45 + i, longitude: 25 + i }));
 
@@ -21,9 +21,6 @@ test('durations and distances', () => {
   assert.equal(fmtDuration(83 * 60), '1 h 23 min');
   assert.equal(fmtDistance(447), '450 m');
   assert.equal(fmtDistance(2345), '2.3 km');
-  assert.equal(spokenDistance(12), '50 metres');
-  assert.equal(spokenDistance(480), '500 metres');
-  assert.equal(spokenDistance(2000), '2 kilometres');
 });
 
 test('position along the route', () => {
@@ -206,39 +203,6 @@ test('speed limit: the sign first, else the default for the road', () => {
   assert.deepEqual(limitAt(t, 35), { kmh: 50, guess: true });
   assert.deepEqual(limitAt(t, 15), { kmh: 90, guess: true });
   assert.deepEqual(limitAt({ limits: [] }, 1), { kmh: 90, guess: true }); // a route saved before this change
-});
-
-import { rankVoices, splitNames } from './route.js';
-test('voices: natural ones first, British first, no novelty voices', () => {
-  const v = (name, lang, uri) => ({ name, lang, voiceURI: uri });
-  const list = [v('Daniel', 'en-GB', 'com.apple.voice.compact.en-GB.Daniel'), v('Albert', 'en-US', 'com.apple.speech.synthesis.voice.Albert'),
-    v('Samantha (Enhanced)', 'en-US', 'com.apple.voice.enhanced.en-US.Samantha'), v('Serena (Premium)', 'en-GB', 'com.apple.voice.premium.en-GB.Serena'),
-    v('Grandma', 'en-GB', 'com.apple.eloquence.en-GB.Grandma'), v('Ioana', 'ro-RO', 'com.apple.voice.compact.ro-RO.Ioana'), v('Karen', 'en-AU', 'com.apple.voice.compact.en-AU.Karen')];
-  assert.deepEqual(rankVoices(list, 'en').map(x => x.name), ['Serena (Premium)', 'Samantha (Enhanced)', 'Daniel', 'Karen']);
-  assert.deepEqual(rankVoices(list, 'ro').map(x => x.name), ['Ioana']);
-});
-test('Romanian names are split out for the Romanian voice', () => {
-  assert.deepEqual(splitNames('In 300 metres, turn right onto Calea Turzii', ['Calea Turzii']), [['In 300 metres, turn right onto ', 'en'], ['Calea Turzii', 'ro']]);
-  assert.deepEqual(splitNames('Turn left onto Strada Horea towards Turda', ['Turda', 'Strada Horea']),
-    [['Turn left onto ', 'en'], ['Strada Horea', 'ro'], [' towards ', 'en'], ['Turda', 'ro']]);
-  assert.deepEqual(splitNames('Rerouting', [undefined]), [['Rerouting', 'en']]);
-});
-
-import { spokenText } from './route.js';
-test('the voice says one name per road', () => {
-  const cases = [
-    ['Turn right onto Calea Turzii/DN1/E81', 'Turn right onto Calea Turzii'],
-    ['Turn right onto DN1/E81', 'Turn right onto DN1'],
-    ['Turn left onto DN1/E60/E68', 'Turn left onto DN1'],
-    ['Turn left onto DN1 / E60 / E68 towards Brașov', 'Turn left onto DN1 towards Brașov'],
-    ['Keep left onto DN1/E60/Calea Florești towards Turda/Cluj-Napoca', 'Keep left onto Calea Florești towards Turda'],
-    ['Take the exit onto A3 towards Târgu Mureș/Sighișoara then keep left', 'Take the exit onto A3 towards Târgu Mureș then keep left'],
-    ['Continue on DN1 (E60, E68)', 'Continue on DN1'],
-    ['Turn right onto Strada Piața de Flori/DJ107', 'Turn right onto Strada Piața de Flori'],
-    ['Turn left onto Strada Horea', 'Turn left onto Strada Horea'],
-    ['Turn left onto DN1C/DN1', 'Turn left onto DN1C'],
-  ];
-  for (const [msg, want] of cases) assert.equal(spokenText(msg), want);
 });
 
 import { nightStyle } from './route.js';

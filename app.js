@@ -1,8 +1,8 @@
 import {
-  routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
+  routeFeatures, line, fmtDuration, fmtDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
   sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead, townsOn, pickCategories, hoursText,
-  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, bearing, limitAt, rankVoices, voiceQuality, splitNames, spokenText, nightStyle,
+  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, bearing, limitAt, nightStyle,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -354,7 +354,7 @@ async function refresh() {
   if (saves >= 180) offer(better, saves);
 }
 
-// Worth a marker and a spoken warning: anything but small jams.
+// Worth a marker and a lamp: anything but small jams.
 const notable = x => x.simpleCategory !== 'JAM' || x.magnitudeOfDelay >= 2;
 
 let chosen = 0;
@@ -377,7 +377,6 @@ function pick(n, fit) {
     alt: null,
     ahead: sections.filter(x => x.sectionType === 'TRAFFIC' && notable(x)).sort((a, b) => a.startPointIndex - b.startPointIndex),
     at: Date.now(), i: 0, off: 0,
-    spoken: trip?.spoken ?? new Set(), // kept across refreshes so nothing is said twice
   };
 
   const alts = choices.flatMap((c, k) => {
@@ -601,47 +600,6 @@ function offer(route, saves) {
 const unfollow = () => map.jumpTo({ center: map.getCenter() });
 
 // --- Driving ---
-const muteBtn = $('#mute');
-const showMute = () => {
-  muteBtn.replaceChildren(icon(localStorage.muted ? 'muted' : 'sound'));
-  muteBtn.setAttribute('aria-label', localStorage.muted ? 'Voice off' : 'Voice on');
-};
-showMute();
-muteBtn.onclick = () => {
-  if (localStorage.muted) delete localStorage.muted; else localStorage.muted = '1';
-  showMute();
-  if (localStorage.muted) speechSynthesis.cancel();
-};
-
-// The voice only gives directions (and "Rerouting"); everything else is on screen.
-// It's the most natural English voice on the phone (or the one picked in Menu, Voice), and street and town names
-// are read by a Romanian voice when the phone has one, so "Calea Turzii" sounds the way it's said.
-const voiceFor = lang => (lang === 'en' && rankVoices(speechSynthesis.getVoices(), 'en').find(v => v.voiceURI === localStorage.voice))
-  || rankVoices(speechSynthesis.getVoices(), lang)[0];
-function say(text, silent = false, names = []) {
-  speechSynthesis.cancel();
-  for (const [part, lang] of voiceFor('ro') ? splitNames(text, names) : [[text, 'en']]) {
-    const u = new SpeechSynthesisUtterance(part), v = voiceFor(lang);
-    if (v) u.voice = v;
-    u.lang = v?.lang ?? 'en-GB';
-    u.volume = silent || localStorage.muted ? 0 : 1; // silent speech still keeps iPhone's speech unlocked
-    speechSynthesis.speak(u); // the parts queue up and play as one sentence
-  }
-}
-function showVoices() {
-  const en = rankVoices(speechSynthesis.getVoices(), 'en'), now = voiceFor('en'), kind = ['', 'Basic', 'Enhanced', 'Premium'];
-  sheet('Voice', [
-    listItem([icon('download', 'lead'), 'Get a more natural voice'],
-      'On the iPhone: Settings, Accessibility, Spoken Content, Voices, English. Download one marked Enhanced or Premium, then pick it here'),
-    ...en.map(v => listItem([icon(v === now ? 'sound' : 'plus', 'lead'), v.name], `${kind[voiceQuality(v)]}, ${v.lang}${v === now ? ', in use' : ''}`, () => {
-      localStorage.voice = v.voiceURI;
-      showVoices();
-      say('In 300 metres, turn right onto Calea Turzii', false, ['Calea Turzii']);
-    })),
-    ...(en.length ? [] : [listItem('No voices found yet', 'Close this and open it again in a moment')]),
-  ]);
-}
-
 $('#go').onclick = () => startDrive();
 function startDrive(old) {
   driving = following = true;
@@ -650,7 +608,6 @@ function startDrive(old) {
   setTowns([]); // the road ahead matters now, not the overview
   document.body.classList.remove('free');
   $('#rb').hidden = false;
-  say('Starting route', true); // iPhone only allows speech after a tap: this silent sentence unlocks it
   log = old ? revive(old) : { start: Date.now(), m: 0, last: null, to: dest.name, top: 0, since: Date.now(), stillSince: null,
     eta: Date.now() + trip.time * 1000, counties: new Set(), fresh: new Set(), arrived: false,
     stages: [], stage: { from: (here && nearestTown(here)) || 'Start', m: 0, t: Date.now() } };
@@ -672,10 +629,9 @@ function drive(c) {
   t.i = at.index;
 
   // Off the route for 3 GPS fixes in a row: ask for a new route (at most every 20 s).
-  if (at.offBy > Math.max(50, c.accuracy) && !log.arrived) { // past the end of the route at home: no "Rerouting" back
+  if (at.offBy > Math.max(50, c.accuracy) && !log.arrived) { // past the end of the route at home: no new route back
     if (++t.off >= 3 && Date.now() - rerouted > 20000) {
       rerouted = Date.now();
-      say('Rerouting');
       plan(false).catch(() => {}); // no signal: tried again 20 s later
     }
   } else t.off = 0;
@@ -694,7 +650,6 @@ function drive(c) {
     const f = Math.min(1, at.along / t.total) * (t.alt.length - 1), k = Math.floor(f);
     $('#elev b').textContent = Math.round(t.alt[k] + ((t.alt[k + 1] ?? t.alt[k]) - t.alt[k]) * (f - k));
   }
-  const v = Math.max(c.speed || 0, 8); // m/s, at least ~30 km/h so warnings never come too late
 
   // Speed limit, with a little leeway for GPS error.
   const kmh = c.speed != null && c.speed >= 0 ? Math.round(c.speed * 3.6) : null;
@@ -724,9 +679,14 @@ function drive(c) {
   lcam.dataset.d = cam?.d ?? 0;
   lcam.title = cam ? `Speed camera${cam.limit ? `, limit ${cam.limit} km/h` : ''}` : '';
   lcam.onclick = cam ? () => toast(lcam.title) : null;
-  if (cam && cam.d < Math.max(300, v * 20) && cam.d > 50 && !t.spoken.has(`cam${Math.round(cam.at)}`)) {
-    t.spoken.add(`cam${Math.round(cam.at)}`);
-    say('Speed camera');
+  // Close to it (20 s away, at least 300 m): the big silent alert, red while you're over the camera's limit.
+  const camAlert = $('#camalert'), camLimit = cam?.limit ?? limit, close = !!cam && cam.d < Math.max(300, (c.speed || 0) * 20);
+  camAlert.hidden = !close;
+  if (close) lcam.classList.remove('on'); // the alert says it bigger
+  if (close) {
+    $('#camdist').textContent = cam.d > 30 ? fmtDistance(cam.d) : 'here';
+    $('#camlimit').textContent = camLimit ?? '';
+    camAlert.classList.toggle('over', kmh != null && camLimit != null && kmh > camLimit + 5); // same leeway as the dial
   }
 
   const wx = t.weather.find(w => w.at > at.along - 2000 && w.eta - Date.now() < 30 * 60e3); // within ~30 min of driving
@@ -744,9 +704,7 @@ function drive(c) {
   // Turn-by-turn.
   const step = t.steps.find(x => x.routeOffsetInMeters > at.along);
   if (step) {
-    const k = step.point ? `${step.point.latitude},${step.point.longitude}` : step.message; // same turn after a refresh = same key
     const dist = step.routeOffsetInMeters - at.along;
-    const soon = Math.max(300, v * 25), now = Math.max(40, v * 5);
     const [n, unit] = fmtDistance(dist).split(' ');
     $('#ndist').replaceChildren(n, Object.assign(document.createElement('small'), { textContent: ` ${unit}` }));
     $('#nat').textContent = `at km ${((log.m + dist) / 1000).toFixed(1)}`; // where the odometer will be, like a rally roadbook
@@ -757,15 +715,6 @@ function drive(c) {
     const lanes = dist < 1500 && t.lanes.filter(x => t.cum[x.startPointIndex] > at.along - 20 && t.cum[x.startPointIndex] < step.routeOffsetInMeters + 50).at(-1);
     $('#lanes').hidden = !lanes;
     if (lanes) $('#lanes').innerHTML = lanes.lanes.map(laneSvg).join('');
-    if (dist <= now && !t.spoken.has(k + 'now')) {
-      t.spoken.add(k + 'now').add(k + 'soon');
-      say(spokenText(step.message), false, [step.street, step.signpostText]);
-    } else if (dist <= soon && dist > now * 1.5 && !t.spoken.has(k + 'soon')) {
-      t.spoken.add(k + 'soon');
-      say(step.instructionType === 'LOCATION_ARRIVAL'
-        ? `Your destination is in ${spokenDistance(dist)}`
-        : `In ${spokenDistance(dist)}, ${spokenText(step.message)}`, false, [step.street, step.signpostText]);
-    }
   } else {
     $('#ndist').replaceChildren(Object.assign(document.createElement('small'), { textContent: 'Arrived' }));
     $('#nat').textContent = '';
@@ -781,7 +730,7 @@ function drive(c) {
     if (!log.arrivedAt || (c.speed ?? 0) > 1) log.arrivedAt = Date.now();
   }
 
-  glideFix(c, at, v);
+  glideFix(c, at);
 }
 
 // --- Smooth follow, like Google Maps: no satellite needed, just two tricks with the GPS fixes we already get ---
@@ -804,7 +753,7 @@ for (const t of ['touchend', 'touchcancel', 'mouseup']) addEventListener(t, e =>
 const arrow = new maplibregl.Marker({ element: Object.assign(document.createElement('img'), { className: 'car', src: 'car.png', alt: '' }),
   rotationAlignment: 'viewport', pitchAlignment: 'viewport', subpixelPositioning: true }); // otherwise it moves in whole-pixel steps
 Object.entries({ role: 'img', 'aria-label': 'Your car' }).forEach(([k, v]) => arrow.getElement().setAttribute(k, v)); // MapLibre calls every marker a button
-function glideFix(c, at, v) {
+function glideFix(c, at) {
   const now = performance.now(), g = glide, acc = c.accuracy ?? 0;
   // on the route within 25 m, off it past 50 m: in between it keeps what it was, so GPS hovering at the edge can't flick it
   const on = at.offBy < (g?.on ? Math.max(50, acc) : Math.max(25, acc * .6));
@@ -819,7 +768,7 @@ function glideFix(c, at, v) {
   // off the route, joining or leaving it, or a GPS leap: no racing along the line, and the car glides to its new place
   if (!on || !G.on || Math.abs(gap) > Math.max(200, speed * 3)) Object.assign(G, { shown: at.along, blend: true });
   // close the gap over 2 s while keeping the fix's speed; never backwards (ahead of the fix: just slower)
-  Object.assign(G, { fix: at.along, speed, want: Math.max(0, speed + (at.along - G.shown) / 2), t: now, on, raw: c, v, pad: camPadding() });
+  Object.assign(G, { fix: at.along, speed, want: Math.max(0, speed + (at.along - G.shown) / 2), t: now, on, raw: c, pad: camPadding() });
   if (!on) G.blend = true; // off the route each fix corrects the guess: glide into it
 }
 function glideFrame(now) {
@@ -933,8 +882,7 @@ function endDrive(end = Date.now()) {
   driving = false;
   document.body.classList.remove('driving', 'free');
   drivingMap();
-  $('#rb').hidden = $('#offer').hidden = true;
-  speechSynthesis.cancel();
+  $('#rb').hidden = $('#offer').hidden = $('#camalert').hidden = true;
   clearInterval(timer);
   markers.forEach(m => m.remove());
   markers = [];
@@ -1206,7 +1154,6 @@ const backupText = () => (localStorage.backupAt ? `Last one ${new Date(+localSto
 $('#menu').onclick = () => (loadRec(), sheet('Drum', [
   listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),
   listItem([icon('car', 'lead'), 'Car'], carText(), setCar),
-  listItem([icon('sound', 'lead'), 'Voice'], voiceFor('en') ? `${voiceFor('en').name}${voiceQuality(voiceFor('en')) < 2 ? ', basic: tap for a natural one' : ''}` : 'The phone’s default', showVoices),
   listItem([icon('rec', 'lead'), 'Record my drives'], localStorage.rec ? 'On: the next drives are recorded' : 'Off', () => {
     if (localStorage.rec) delete localStorage.rec; else localStorage.rec = '1';
     $('#menu').onclick();

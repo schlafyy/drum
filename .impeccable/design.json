@@ -359,7 +359,7 @@
       "name": "Tool key",
       "kind": "button",
       "refersTo": "button-key",
-      "description": "Square key with a line icon (save, fuel, offline, voice).",
+      "description": "Square key with a line icon (save, fuel, places to visit, offline).",
       "html": "<button class=\"ds-key\" aria-label=\"Find fuel\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M5 10h9M14 9h1.5A1.5 1.5 0 0 1 17 10.5v5a1.5 1.5 0 0 0 3 0V8.5L17.5 6\"/></svg></button>",
       "css": ".ds-key{width:50px;height:50px;display:grid;place-content:center;border:1px solid #384A63;border-bottom-width:3px;border-radius:14px;background:linear-gradient(#2A384C,#1E2938);color:#EEF2F6;cursor:pointer}.ds-key:active{border-bottom-width:1px;transform:translateY(2px)}.ds-key:focus-visible{outline:2px solid #FFB020;outline-offset:2px}"
     },
@@ -420,7 +420,7 @@
       "Amber means \"read this first\"; red means \"act now\"; road shields keep their real colours.",
       "Instruments behave like instruments: the dial's segments light up as the number counts, the odometer wheels roll forward, lamps are dark until lit.",
       "Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.",
-      "The voice gives directions; everything else is shown, not spoken. It says one name per road: \"onto Calea Turzii\", not \"onto Calea Turzii slash DN1 slash E81\"; \"onto DN1\", not \"DN1, E60, E68\" (a street name wins over road numbers, else the first number; numbers in brackets are dropped; only the first of several places on a sign). The Voice row in the menu says when the voice in use is the phone's basic one. The screen keeps the whole sign. It's the most natural English voice on the phone (Premium, then Enhanced, then basic; novelty voices never), or the one picked in Menu, Voice, and street and town names are read by a Romanian voice when the phone has one."
+      "Silent: no voice at all. Everything is shown, never spoken; a speed camera close by gets a big on-screen alert instead."
     ],
     "rules": [
       {
@@ -448,7 +448,7 @@
       "Do screenshot every UI change at 390×844 and 375×667, in light and dark, before shipping."
     ],
     "donts": [
-      "Don't speak anything except directions and \"Rerouting\". The user asked for a quiet voice.",
+      "Don't add speech or sounds. The user took the voice out; warnings are on screen only.",
       "Don't use a near-black night map (OpenFreeMap \"dark\"). The user found it too dark; the night map stays about as bright as \"fiord\".",
       "Don't use emoji or unicode characters as icons.",
       "Don't colour anything red that doesn't ask the driver to act, apart from copied real signs.",

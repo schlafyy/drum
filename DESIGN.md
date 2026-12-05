@@ -176,7 +176,7 @@ The design was chosen by mixing three explored directions: the Odometer's colour
 - Amber means "read this first"; red means "act now"; road shields keep their real colours.
 - Instruments behave like instruments: the dial's segments light up as the number counts, the odometer wheels roll forward, lamps are dark until lit.
 - Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.
-- The voice gives directions; everything else is shown, not spoken. It says one name per road: "onto Calea Turzii", not "onto Calea Turzii slash DN1 slash E81"; "onto DN1", not "DN1, E60, E68" (a street name wins over road numbers, else the first number; numbers in brackets are dropped; only the first of several places on a sign). The Voice row in the menu says when the voice in use is the phone's basic one. The screen keeps the whole sign. It's the most natural English voice on the phone (Premium, then Enhanced, then basic; novelty voices never), or the one picked in Menu, Voice, and street and town names are read by a Romanian voice when the phone has one.
+- Silent: no voice at all. Everything is shown, never spoken; a speed camera close by gets a big on-screen alert instead.
 
 ## Colors
 
@@ -262,7 +262,7 @@ Docked panels are rounded only on the side facing the map: binnacle 28px top cor
 Solid and tactile, sized for a thumb in a moving car.
 - **Shape:** 14px radius, 50px tall minimum, 1px Key Edge with a 3px lower lip; pressed: the lip shrinks and the key drops 2px.
 - **Primary (Go):** Backlight Amber with Cluster text, Amber Edge lip. One per screen.
-- **Tools (voice, save, fuel, places to visit, offline):** Key Face, a 24px line icon, 50×50, in a column on the map's left edge just above the binnacle, opposite the locate button, with the floating-panel shadow. Shown only with a route open: save and offline before Go, voice while driving, fuel in both.
+- **Tools (save, fuel, places to visit, offline):** Key Face, a 24px line icon, 50×50, in a column on the map's left edge just above the binnacle, opposite the locate button, with the floating-panel shadow. Shown only with a route open: save and offline before Go, fuel in both.
 - **Re-centre:** a key in the binnacle row, beside End, after you drag the map while driving; the camera also comes back by itself 10 s after the last touch.
 - **End:** transparent with an Alarm Red edge and text.
 - **Focus:** 2px amber outline, offset 2px.
@@ -301,7 +301,11 @@ Everything tappable is at least 50px for a finger in a moving car: the side keys
 Invisible until lit, like a car's warning lights; each shows an icon, what it is and a distance ("Fog 25.1 km", "Camera 1.2 km"), and a tap says more.
 - **No GPS:** a crossed-out target and "No GPS" after 12 s without a position while driving; the speed shows "–". Always first, so it keeps its words.
 - **Traffic:** amber (red if severe) within 10 km of an incident, with the incident's icon.
-- **Speed camera:** within 1.5 km of a fixed camera on the route (OpenStreetMap data); the voice says "Speed camera" once.
+- **Speed camera:** within 1.5 km of a fixed camera on the route (OpenStreetMap data). Closer (20 s away, at least 300 m) the lamp gives way to the camera alert.
+
+### Camera alert
+
+A Cluster panel under the roadbook, in the faster-route offer's place (the offer sits on top if both show): a 44px camera icon, "Speed camera" in Ink, the distance in 40px amber numbers (the turn distance size) ("here" within 30 m), and the camera's limit sign (58px, the dial's sign enlarged; the road's limit when the camera has none). A 2px amber border that pulses three times as it appears (not with reduced motion). Red border, icon and distance while you are more than 5 km/h over the limit, the dial's leeway. Silent, gone 30 m past the camera.
 - **Weather:** rain, snow, fog or thunderstorm icon when the forecast for the road you'll reach within ~30 minutes is bad.
 - **Break:** a cup with the driving time ("2:05") after 2 hours without a 10-minute stop.
 The lamps have the row beside the speed, so all of them show together; when the row fills, the farthest lamps drop their word first, then their distance too (the nearest keeps its distance).
@@ -321,7 +325,7 @@ The towns the chosen route goes through are marked on the map itself while you c
 - **Search:** a Cluster panel, Dial White 19px text, Label Grey placeholder "Where to?", amber caret, a Label Grey line × to clear.
 
 ### Sheets (menu, fuel, trips, trip summary)
-A Cluster dialog with list rows divided by Bezel. The menu holds Trips, Car (LPG and petrol use, for trip costs), Voice (the English voices on the phone, best first, with how to download a natural one; tapping one plays a sample), Record my drives, Send recorded drives (the last 5, each its own file), Back up (all trips and settings to a file, with the date of the last one; a weekly reminder toast once there are trips and no backup for 14 days), Restore a backup, Debug (which also shows the error log) and the TomTom key. Arrival counts at the end of the route or within 150 m of the place (car parks), and the time card ends when you stopped there, not when End is tapped; once arrived, driving on past the end of the route never says "Rerouting". A drive Safari interrupts is saved; on reopening, a "Drive in progress" sheet offers Continue to the destination or End it (keeps the trip and shows its time card). Debug pretends the phone is at the map centre and drives the route by itself (1×, 4× or 16× the speed limit, with the clock sped up to match; pause, wrong turn); its position is an amber dot with a Cluster ring, and while it runs a play-icon button in the driving row reopens it, since the menu is hidden while driving. Pretend drives show the time card but are not kept. The fuel list marks the cheapest LPG with a small amber "cheapest LPG". Trips opens with a map of Romania's 42 counties, visited ones filled amber; tapping a trip reopens its time card.
+A Cluster dialog with list rows divided by Bezel. The menu holds Trips, Car (LPG and petrol use, for trip costs), Record my drives, Send recorded drives (the last 5, each its own file), Back up (all trips and settings to a file, with the date of the last one; a weekly reminder toast once there are trips and no backup for 14 days), Restore a backup, Debug (which also shows the error log) and the TomTom key. Arrival counts at the end of the route or within 150 m of the place (car parks), and the time card ends when you stopped there, not when End is tapped; once arrived, driving on past the end of the route never says "Rerouting". A drive Safari interrupts is saved; on reopening, a "Drive in progress" sheet offers Continue to the destination or End it (keeps the trip and shows its time card). Debug pretends the phone is at the map centre and drives the route by itself (1×, 4× or 16× the speed limit, with the clock sped up to match; pause, wrong turn); its position is an amber dot with a Cluster ring, and while it runs a play-icon button in the driving row reopens it, since the menu is hidden while driving. Pretend drives show the time card but are not kept. The fuel list marks the cheapest LPG with a small amber "cheapest LPG". Trips opens with a map of Romania's 42 counties, visited ones filled amber; tapping a trip reopens its time card.
 
 ### Time card (signature)
 The end-of-trip summary, laid out like a rally time card in the cluster's own colours: a Cluster dialog titled "Time card" with the route and day under it in Label Grey. A table of stages (a stage ends at each stop on the route and at every break of 10 minutes or more, named after the nearest town) runs edge to edge, ruled with 2px Label Grey lines at the header and Total and 1px Bezel lines between rows; the km column is bold 20px. If you arrived, an amber rubber stamp, rotated -8 degrees in the top corner, says how early or late you were against the first estimate; it is the card's one amber value. Top speed, highest point, the trip's LPG cost and the counties sit in one Label Grey line under the table.
@@ -343,7 +347,7 @@ One drawn set in `index.html`: a 24px grid, 2px round strokes and no fills, exce
 - **Do** screenshot every UI change at 390×844 and 375×667, in light and dark, before shipping.
 
 ### Don't:
-- **Don't** speak anything except directions and "Rerouting". The user asked for a quiet voice.
+- **Don't** add speech or sounds. The user took the voice out; warnings are on screen only.
 - **Don't** use a near-black night map (OpenFreeMap "dark"). The user found it too dark; the night map stays about as bright as "fiord".
 - **Don't** use emoji or unicode characters as icons.
 - **Don't** colour anything red that doesn't ask the driver to act, apart from copied real signs.

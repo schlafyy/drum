@@ -88,7 +88,7 @@
   #go { background: var(--amber) !important; border-color: #C98A12 !important; color: var(--cluster); }
   #clear { background: none !important; border-color: var(--alarm) !important; color: var(--alarm); }
   #centre { display: flex; align-items: center; justify-content: center; }
-  body:not(.driving) #side #mute, body:not(.free) #btns #centre, body:not(.sim) #btns #debug { display: none; } /* driving-only buttons */
+  body:not(.free) #btns #centre, body:not(.sim) #btns #debug { display: none; } /* driving-only buttons */
   body.driving #top, body.driving #go, body.driving #save, body.driving #offline, body.driving #choices,
   body.driving #gauges, body.driving #info, body:not(.driving) #cluster, body:not(.driving) #towns { display: none; }
 
@@ -196,6 +196,19 @@
   #offer div { display: flex; gap: 8px; margin-top: 10px; }
   #offer button { flex: 1; padding: 10px; border: 0; border-radius: 12px; background: var(--amber); color: var(--cluster); font-weight: 700; }
   #offer button + button { background: var(--well); color: var(--ink); }
+  /* speed camera close: a big silent alert in the offer's place, red when you're over its limit */
+  #camalert { position: fixed; left: 10px; right: 10px; top: calc(var(--rb-h, 120px) + 10px); display: flex; align-items: center; gap: 14px; padding: 12px 16px; border: 2px solid var(--amber); color: var(--amber); animation: camflash .7s 3; }
+  #camalert[hidden] { display: none; }
+  #camalert > .i { width: 44px; height: 44px; filter: drop-shadow(0 0 6px #FFB020aa); }
+  #camalert div:first-of-type { flex: 1; }
+  #camalert b { display: block; font-size: 20px; color: var(--ink); }
+  #camdist { font-size: 40px; line-height: 1; }
+  #camlimit { width: 58px; height: 58px; border: 6px solid #D0021B; border-radius: 50%; background: #fff; color: #111; display: grid; place-content: center; font-size: 22px; box-sizing: border-box; }
+  #camlimit:empty { display: none; }
+  #camalert.over { border-color: var(--alarm); color: var(--alarm); }
+  #camalert.over > .i { filter: drop-shadow(0 0 6px #FF4D4Daa); }
+  @keyframes camflash { 50% { box-shadow: 0 0 0 8px #FFB02066; } }
+  @media (prefers-reduced-motion: reduce) { #camalert { animation: none; } }
   #toast { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); padding: 10px 18px; max-width: 80vw; text-align: center; }
   #sheet { width: min(92vw, 480px); padding: 16px; color: var(--ink); }
   #sheet::backdrop { background: #0a0f1a99; }
@@ -222,8 +235,6 @@
   <symbol id="i-fuel" viewBox="0 0 24 24"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M5 10h9M14 9h1.5A1.5 1.5 0 0 1 17 10.5v5a1.5 1.5 0 0 0 3 0V8.5L17.5 6"/></symbol>
   <symbol id="i-castle" viewBox="0 0 24 24"><path d="M4 20V8h3v2h2V8h2v2h2V8h2v2h2V8h3v12zM10 20v-3.5a2 2 0 0 1 4 0V20M2.5 20h19"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
-  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
-  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
   <symbol id="i-recenter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -287,7 +298,6 @@
   </div>
 </div>
 <div id="side"><!-- tool keys on the left edge of the map, opposite the locate button; only with a route open -->
-  <button id="mute" class="icon" aria-label="Voice on"><svg class="i" aria-hidden="true"><use href="#i-sound"/></svg></button>
   <button id="save" class="icon" aria-label="Save this place"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
   <button id="fuel" class="icon" aria-label="Find fuel"><svg class="i" aria-hidden="true"><use href="#i-fuel"/></svg></button>
   <button id="sights" class="icon" aria-label="Places to visit nearby"><svg class="i" aria-hidden="true"><use href="#i-castle"/></svg></button>
@@ -301,6 +311,7 @@
   </div>
   <div id="lanes" hidden></div>
 </div>
+<div id="camalert" class="panel" role="status" hidden><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg><div><b>Speed camera</b><span id="camdist" class="num"></span></div><div id="camlimit" class="num" aria-label="Limit"></div></div>
 <div id="offer" class="panel" hidden><span></span><div><button id="take">Switch</button><button id="skip">Keep my route</button></div></div>
 <div id="toast" class="panel" hidden></div>
 <dialog id="sheet" class="panel" tabindex="-1" autofocus><h3></h3><ul></ul><form method="dialog"><button>Close</button></form></dialog>
