@@ -803,7 +803,10 @@ function glideFrame(now) {
     heading = g.raw.speed > 2 && Number.isFinite(g.raw.heading) ? g.raw.heading : g.bearing;
   }
   g.bearing += (((heading - g.bearing + 540) % 360) - 180) * k(.35);
-  g.zoom += ((g.v > 20 ? 15 : 16.5) - g.zoom) * k(1);
+  // Junctions: zoom in from about 10 s before the next turn until just past it, like Google Maps, then back out.
+  const base = g.v > 20 ? 15 : 16.5, turn = g.on && trip.steps.find(s => s.routeOffsetInMeters > g.shown - 25 && !/^(DEPART|STRAIGHT)/.test(s.maneuver));
+  const near = turn && turn.routeOffsetInMeters - g.shown < Math.max(150, g.vel * 10);
+  g.zoom += ((near ? Math.min(base + 1.5, 17.5) : base) - g.zoom) * k(near ? .8 : 1.5); // in a little quicker than out
   g.frame = now;
   arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing - map.getBearing()); // 0 while following
   if (!arrow.getElement().isConnected) arrow.addTo(map);
