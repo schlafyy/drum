@@ -57,22 +57,50 @@ map.once('load', () => {
 });
 
 let routeData = routeFeatures([]);
+// The route line, like a road painted on the map: a dark edge around a bright core, wider as you zoom in;
+// alternatives thinner and grey; the part already driven turns grey under the car.
+const lineWidth = extra => ['interpolate', ['exponential', 1.5], ['zoom'],
+  8, ['case', ['has', 'alt'], 2.5 + extra, 3.5 + extra], 13, ['case', ['has', 'alt'], 4.5 + extra, 6 + extra],
+  16, ['case', ['has', 'alt'], 8 + extra, 11 + extra], 19, ['case', ['has', 'alt'], 16 + extra, 22 + extra]];
+let drivenData = routeFeatures([]);
 map.on('style.load', () => { // first load and after every day/night switch
   map.addSource('route', { type: 'geojson', data: routeData });
-  map.addLayer({
-    id: 'route', type: 'line', source: 'route',
-    layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'z'] },
-    paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['has', 'alt'], 6, 7] },
-  });
-  flatBuildings();
+  map.addSource('driven', { type: 'geojson', data: drivenData });
+  const round = { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'z'] };
+  map.addLayer({ id: 'route-edge', type: 'line', source: 'route', layout: round,
+    paint: { 'line-color': ['case', ['has', 'alt'], '#4A5670', '#0D2A6B'], 'line-width': lineWidth(4) } });
+  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': lineWidth(0) } });
+  map.addLayer({ id: 'driven', type: 'line', source: 'driven', layout: round,
+    paint: { 'line-color': '#7D8AA3', 'line-width': lineWidth(0) } });
+  if (night) nightMap();
+  drivingMap();
 });
-// While driving, buildings lie flat: 3D ones cost a lot to draw when the map is tilted and hide the road ahead.
-function flatBuildings() {
+// The night map, tuned to the cluster: a deeper ground and clearly lighter roads, so streets read at a glance.
+function nightMap() {
+  const paint = (id, prop, v) => map.getLayer(id) && map.setPaintProperty(id, prop, v);
+  paint('background', 'background-color', '#2B3447');
+  paint('water', 'fill-color', '#1E2738');
+  paint('building', 'fill-color', '#242C3D');
+  paint('highway_minor', 'line-color', '#56637E');
+  paint('highway_path', 'line-color', '#3F4A61');
+  for (const id of ['highway_major_casing', 'highway_motorway_casing']) paint(id, 'line-color', '#7483A2');
+  for (const id of ['highway_major_inner', 'highway_motorway_inner', 'highway_major_subtle']) paint(id, 'line-color', '#4B5874');
+}
+// While driving: buildings lie flat (3D ones cost a lot to draw on a tilted map and hide the road ahead), and shops
+// and other points of interest are hidden, so the roads and your route stand out.
+function drivingMap() {
+  for (const id of ['poi_r20', 'poi_r7', 'poi_r1', 'poi_transit']) map.getLayer(id) && map.setLayoutProperty(id, 'visibility', driving ? 'none' : 'visible');
   if (!map.getLayer('building-3d')) return; // the night map has flat buildings already
   map.setLayoutProperty('building-3d', 'visibility', driving ? 'none' : 'visible');
   map.setLayerZoomRange('building', 13, driving ? 24 : 14);
 }
 const setRoute = data => { routeData = data; map.getSource('route')?.setData(data); };
+const setDriven = data => { drivenData = data; map.getSource('driven')?.setData(data); };
+// The route behind the car, up to `along` metres: drawn grey over the route.
+function showDriven(along) {
+  const i = trip.cum.findIndex(c => c > along);
+  setDriven(routeFeatures([...trip.points.slice(0, i < 0 ? trip.points.length : i), pointAt(trip.points, trip.cum, along)]));
+}
 
 let here = null, dest = null, stops = [], choices = [], trip = null, markers = [], log = null;
 let timer = null, lock = null, driving = false, following = true, countyCheck = 0;
@@ -350,7 +378,7 @@ function pick(n, fit) {
 
   const alts = choices.flatMap((c, k) => {
     if (k === n) return [];
-    const f = line(c.legs.flatMap(l => l.points), '#94a3b8', -1);
+    const f = line(c.legs.flatMap(l => l.points), '#9AA8BD', -1);
     f.properties.alt = k;
     return [f];
   });
@@ -619,7 +647,7 @@ $('#go').onclick = () => startDrive();
 function startDrive(old) {
   driving = following = true;
   document.body.classList.add('driving');
-  flatBuildings();
+  drivingMap();
   document.body.classList.remove('free');
   $('#rb').hidden = false;
   say('Starting route', true); // iPhone only allows speech after a tap: this silent sentence unlocks it
@@ -770,18 +798,22 @@ const arrow = new maplibregl.Marker({ element: Object.assign(document.createElem
   rotationAlignment: 'viewport', pitchAlignment: 'viewport', subpixelPositioning: true }); // otherwise it moves in whole-pixel steps
 Object.entries({ role: 'img', 'aria-label': 'Your car' }).forEach(([k, v]) => arrow.getElement().setAttribute(k, v)); // MapLibre calls every marker a button
 function glideFix(c, at, v) {
-  const now = performance.now(), g = glide;
-  const on = at.offBy < Math.max(35, c.accuracy ?? 0);
+  const now = performance.now(), g = glide, acc = c.accuracy ?? 0;
+  // on the route within 25 m, off it past 50 m: in between it keeps what it was, so GPS hovering at the edge can't flick it
+  const on = at.offBy < (g?.on ? Math.max(50, acc) : Math.max(25, acc * .6));
   // the GPS's own speed (from Doppler: steadier than position changes); the simulator's fixes come sped up
   const speed = c.speed >= 0 ? c.speed * (sim ? sim.speedUp : 1) : g && g.trip === trip ? Math.max(0, (at.along - g.fix) / ((now - g.t) / 1000)) : 0;
   if (!g || g.trip !== trip) { // first fix, or a new route (its distances start again from 0)
-    glide = { trip, shown: at.along, vel: speed, frame: now, bearing: map.getBearing(), zoom: map.getZoom(), lat: c.latitude, lon: c.longitude };
+    glide = { trip, shown: at.along, vel: speed, frame: now, bearing: map.getBearing(), zoom: map.getZoom(), lat: g?.lat ?? c.latitude, lon: g?.lon ?? c.longitude,
+      dLat: 0, dLon: 0, pad: camPadding(), padNow: g?.padNow ?? camPadding(), blend: true }; // a new route: glide from where the car was drawn
     glideRaf ||= requestAnimationFrame(glideFrame);
   }
   const G = glide, gap = at.along - G.shown;
-  if (!on || !G.on || Math.abs(gap) > Math.max(200, speed * 3)) G.shown = at.along; // off the route, back on it, or a GPS leap: no racing
+  // off the route, joining or leaving it, or a GPS leap: no racing along the line, and the car glides to its new place
+  if (!on || !G.on || Math.abs(gap) > Math.max(200, speed * 3)) Object.assign(G, { shown: at.along, blend: true });
   // close the gap over 2 s while keeping the fix's speed; never backwards (ahead of the fix: just slower)
   Object.assign(G, { fix: at.along, speed, want: Math.max(0, speed + (at.along - G.shown) / 2), t: now, on, raw: c, v, pad: camPadding() });
+  if (!on) G.blend = true; // off the route each fix corrects the guess: glide into it
 }
 function glideFrame(now) {
   const g = glide;
@@ -793,25 +825,41 @@ function glideFrame(now) {
   const since = (now - g.t) / 1000, want = since < 2 ? g.want : since < 3 ? g.speed : 0;
   g.vel += (want - g.vel) * k(.2); // speed changes ease in, like a car's
   g.shown = Math.min(end, g.shown + g.vel * (now - g.frame) / 1000);
-  let heading;
+  let heading, to;
   if (g.on) {
-    const p = pointAt(trip.points, trip.cum, g.shown), ahead = pointAt(trip.points, trip.cum, Math.min(end, g.shown + 30));
-    g.lat = p.latitude; g.lon = p.longitude;
-    heading = g.shown < end - 1 ? bearing(p, ahead) : g.bearing; // the road 30 m ahead: turns start smoothly
-  } else {
-    g.lat += (g.raw.latitude - g.lat) * k(.4); g.lon += (g.raw.longitude - g.lon) * k(.4);
-    heading = g.raw.speed > 2 && Number.isFinite(g.raw.heading) ? g.raw.heading : g.bearing;
+    to = pointAt(trip.points, trip.cum, g.shown);
+    const ahead = pointAt(trip.points, trip.cum, Math.min(end, g.shown + 30));
+    heading = g.shown < end - 1 ? bearing(to, ahead) : g.bearing; // the road 30 m ahead: turns start smoothly
+  } else { // off the route: carry on from the last fix along its heading at its speed (up to 2 s), not stop-start
+    const r = g.raw, moving = r.speed > 1 && Number.isFinite(r.heading), m = moving ? Math.min(since, 2) * g.speed : 0, h = r.heading * Math.PI / 180;
+    to = { latitude: r.latitude + m * Math.cos(h) / 111320, longitude: r.longitude + m * Math.sin(h) / (111320 * Math.cos(r.latitude * Math.PI / 180)) };
+    heading = moving ? r.heading : g.bearing;
   }
+  // a jump in where the car belongs (joining the line, a new fix off it, a new route) becomes a short glide
+  if (g.blend) Object.assign(g, { dLat: g.lat - to.latitude, dLon: g.lon - to.longitude, blend: false });
+  const fade = 1 - k(.6), cfade = 1 - k(.5); // (before g.frame moves on: k() measures this frame)
+  g.dLat *= fade; g.dLon *= fade;
+  g.lat = to.latitude + g.dLat; g.lon = to.longitude + g.dLon;
   g.bearing += (((heading - g.bearing + 540) % 360) - 180) * k(.35);
   // Junctions: zoom in from about 10 s before the next turn until just past it, like Google Maps, then back out.
   const base = g.v > 20 ? 15 : 16.5, turn = g.on && trip.steps.find(s => s.routeOffsetInMeters > g.shown - 25 && !/^(DEPART|STRAIGHT)/.test(s.maneuver));
   const near = turn && turn.routeOffsetInMeters - g.shown < Math.max(150, g.vel * 10);
   g.zoom += ((near ? Math.min(base + 1.5, 17.5) : base) - g.zoom) * k(near ? .8 : 1.5); // in a little quicker than out
+  // grey behind the car, twice a second (plenty under the car); not while it glides to a new place, or the grey would run ahead
+  if (g.on && now - (g.drawn ?? 0) > 500 && Math.abs(g.dLat) + Math.abs(g.dLon) < 2e-5) { g.drawn = now; showDriven(g.shown); }
+  for (const side of ['top', 'bottom']) g.padNow[side] += (g.pad[side] - g.padNow[side]) * k(.3); // the panels changing height: ease
   g.frame = now;
   arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing - map.getBearing()); // 0 while following
   if (!arrow.getElement().isConnected) arrow.addTo(map);
   // jumpTo every frame also ends the locate button's own follow mode, which would pull the camera to the raw GPS
-  if (following && !touching) map.jumpTo({ center: [g.lon, g.lat], bearing: g.bearing, pitch: 50, zoom: g.zoom, padding: g.pad });
+  // the camera eases onto the car when it starts following (Go, Re-centre) instead of jumping there
+  if (following && !g.following) { // far away (Go from the route overview): jump there and let the zoom ease in instead
+    const c = map.getCenter(), near = Math.abs(c.lat - g.lat) + Math.abs(c.lng - g.lon) < .02;
+    Object.assign(g, near ? { cLat: c.lat - g.lat, cLon: c.lng - g.lon } : { cLat: 0, cLon: 0 });
+  }
+  g.following = following;
+  g.cLat = (g.cLat ?? 0) * cfade; g.cLon = (g.cLon ?? 0) * cfade;
+  if (following && !touching) map.jumpTo({ center: [g.lon + g.cLon, g.lat + g.cLat], bearing: g.bearing, pitch: 50, zoom: g.zoom, padding: { ...g.padNow } });
   glideRaf = requestAnimationFrame(glideFrame);
 }
 
@@ -858,13 +906,14 @@ function endDrive(end = Date.now()) {
   choices = [];
   driving = false;
   document.body.classList.remove('driving', 'free');
-  flatBuildings();
+  drivingMap();
   $('#rb').hidden = $('#offer').hidden = true;
   speechSynthesis.cancel();
   clearInterval(timer);
   markers.forEach(m => m.remove());
   markers = [];
   setRoute(routeFeatures([]));
+  setDriven(routeFeatures([]));
   map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
   card.hidden = true;
   q.value = '';

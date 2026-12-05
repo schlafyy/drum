@@ -12,7 +12,7 @@ export function routeFeatures(points, sections = []) {
   const traffic = sections
     .filter(s => s.sectionType === 'TRAFFIC' && s.endPointIndex > s.startPointIndex)
     .map(s => line(points.slice(s.startPointIndex, s.endPointIndex + 1), TRAFFIC_COLORS[s.magnitudeOfDelay ?? 0], 1));
-  return { type: 'FeatureCollection', features: [line(points, '#2563eb', 0), ...traffic] };
+  return { type: 'FeatureCollection', features: [line(points, '#3D7EFF', 0), ...traffic] };
 }
 
 export function fmtDuration(seconds) {
