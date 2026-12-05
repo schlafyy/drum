@@ -218,3 +218,19 @@ test('speed limit: the sign first, else the default for the road', () => {
   assert.deepEqual(limitAt(t, 15), { kmh: 90, guess: true });
   assert.deepEqual(limitAt({ limits: [] }, 1), { kmh: 90, guess: true }); // a route saved before this change
 });
+
+import { rankVoices, splitNames } from './route.js';
+test('voices: natural ones first, British first, no novelty voices', () => {
+  const v = (name, lang, uri) => ({ name, lang, voiceURI: uri });
+  const list = [v('Daniel', 'en-GB', 'com.apple.voice.compact.en-GB.Daniel'), v('Albert', 'en-US', 'com.apple.speech.synthesis.voice.Albert'),
+    v('Samantha (Enhanced)', 'en-US', 'com.apple.voice.enhanced.en-US.Samantha'), v('Serena (Premium)', 'en-GB', 'com.apple.voice.premium.en-GB.Serena'),
+    v('Grandma', 'en-GB', 'com.apple.eloquence.en-GB.Grandma'), v('Ioana', 'ro-RO', 'com.apple.voice.compact.ro-RO.Ioana'), v('Karen', 'en-AU', 'com.apple.voice.compact.en-AU.Karen')];
+  assert.deepEqual(rankVoices(list, 'en').map(x => x.name), ['Serena (Premium)', 'Samantha (Enhanced)', 'Daniel', 'Karen']);
+  assert.deepEqual(rankVoices(list, 'ro').map(x => x.name), ['Ioana']);
+});
+test('Romanian names are split out for the Romanian voice', () => {
+  assert.deepEqual(splitNames('In 300 metres, turn right onto Calea Turzii', ['Calea Turzii']), [['In 300 metres, turn right onto ', 'en'], ['Calea Turzii', 'ro']]);
+  assert.deepEqual(splitNames('Turn left onto Strada Horea towards Turda', ['Turda', 'Strada Horea']),
+    [['Turn left onto ', 'en'], ['Strada Horea', 'ro'], [' towards ', 'en'], ['Turda', 'ro']]);
+  assert.deepEqual(splitNames('Rerouting', [undefined]), [['Rerouting', 'en']]);
+});

@@ -2,7 +2,7 @@ import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
   sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead,
-  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments, bearing, limitAt,
+  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments, bearing, limitAt, rankVoices, voiceQuality, splitNames,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -587,12 +587,32 @@ muteBtn.onclick = () => {
 };
 
 // The voice only gives directions (and "Rerouting"); everything else is on screen.
-function say(text, silent = false) {
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-GB';
-  u.volume = silent || localStorage.muted ? 0 : 1; // silent speech still keeps iPhone's speech unlocked
+// It's the most natural English voice on the phone (or the one picked in Menu, Voice), and street and town names
+// are read by a Romanian voice when the phone has one, so "Calea Turzii" sounds the way it's said.
+const voiceFor = lang => (lang === 'en' && rankVoices(speechSynthesis.getVoices(), 'en').find(v => v.voiceURI === localStorage.voice))
+  || rankVoices(speechSynthesis.getVoices(), lang)[0];
+function say(text, silent = false, names = []) {
   speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+  for (const [part, lang] of voiceFor('ro') ? splitNames(text, names) : [[text, 'en']]) {
+    const u = new SpeechSynthesisUtterance(part), v = voiceFor(lang);
+    if (v) u.voice = v;
+    u.lang = v?.lang ?? 'en-GB';
+    u.volume = silent || localStorage.muted ? 0 : 1; // silent speech still keeps iPhone's speech unlocked
+    speechSynthesis.speak(u); // the parts queue up and play as one sentence
+  }
+}
+function showVoices() {
+  const en = rankVoices(speechSynthesis.getVoices(), 'en'), now = voiceFor('en'), kind = ['', 'Basic', 'Enhanced', 'Premium'];
+  sheet('Voice', [
+    listItem([icon('download', 'lead'), 'Get a more natural voice'],
+      'On the iPhone: Settings, Accessibility, Spoken Content, Voices, English. Download one marked Enhanced or Premium, then pick it here'),
+    ...en.map(v => listItem([icon(v === now ? 'sound' : 'plus', 'lead'), v.name], `${kind[voiceQuality(v)]}, ${v.lang}${v === now ? ', in use' : ''}`, () => {
+      localStorage.voice = v.voiceURI;
+      showVoices();
+      say('In 300 metres, turn right onto Calea Turzii', false, ['Calea Turzii']);
+    })),
+    ...(en.length ? [] : [listItem('No voices found yet', 'Close this and open it again in a moment')]),
+  ]);
 }
 
 $('#go').onclick = () => startDrive();
@@ -713,12 +733,12 @@ function drive(c) {
     if (lanes) $('#lanes').innerHTML = lanes.lanes.map(laneSvg).join('');
     if (dist <= now && !t.spoken.has(k + 'now')) {
       t.spoken.add(k + 'now').add(k + 'soon');
-      say(step.message);
+      say(step.message, false, [step.street, step.signpostText]);
     } else if (dist <= soon && dist > now * 1.5 && !t.spoken.has(k + 'soon')) {
       t.spoken.add(k + 'soon');
       say(step.instructionType === 'LOCATION_ARRIVAL'
         ? `Your destination is in ${spokenDistance(dist)}`
-        : `In ${spokenDistance(dist)}, ${step.message}`);
+        : `In ${spokenDistance(dist)}, ${step.message}`, false, [step.street, step.signpostText]);
     }
   } else {
     $('#ndist').replaceChildren(Object.assign(document.createElement('small'), { textContent: 'Arrived' }));
@@ -1050,6 +1070,7 @@ const backupText = () => (localStorage.backupAt ? `Last one ${new Date(+localSto
 $('#menu').onclick = () => (loadRec(), sheet('Drum', [
   listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),
   listItem([icon('car', 'lead'), 'Car'], carText(), setCar),
+  listItem([icon('sound', 'lead'), 'Voice'], voiceFor('en')?.name ?? 'The phone’s default', showVoices),
   listItem([icon('rec', 'lead'), 'Record my drives'], localStorage.rec ? 'On: the next drives are recorded' : 'Off', () => {
     if (localStorage.rec) delete localStorage.rec; else localStorage.rec = '1';
     $('#menu').onclick();

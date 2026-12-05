@@ -284,3 +284,25 @@ export function limitAt(t, i) {
   if (sign) return { kmh: sign, guess: false };
   return { kmh: t.motorway?.some(has) ? 130 : t.urban?.some(has) ? 50 : 90, guess: true };
 }
+
+// Voices, best first: iPhone's natural voices are "Premium" and "Enhanced" (a free download in Settings), the
+// built-in ones "compact". Novelty voices (Albert, Bells, Grandma...) are left out. British English first for 'en'.
+export const voiceQuality = v => (/premium/i.test(v.voiceURI + v.name) ? 3 : /enhanced|siri/i.test(v.voiceURI + v.name) ? 2 : 1);
+export const rankVoices = (voices, lang) => voices
+  .filter(v => v.lang.replace('_', '-').startsWith(lang) && !/speech\.synthesis|eloquence/i.test(v.voiceURI))
+  .sort((a, b) => voiceQuality(b) - voiceQuality(a) || (b.lang.startsWith('en-GB') - a.lang.startsWith('en-GB')));
+
+// Splits a sentence so Romanian names (streets, signposts) can be read by a Romanian voice:
+// ('Turn right onto Calea Turzii', ['Calea Turzii']) -> [['Turn right onto ', 'en'], ['Calea Turzii', 'ro']]
+export function splitNames(text, names) {
+  const found = names.filter(Boolean).map(n => [text.indexOf(n), n]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  let at = 0;
+  for (const [i, n] of found) {
+    if (i < at) continue; // overlapping names: the first one wins
+    out.push([text.slice(at, i), 'en'], [n, 'ro']);
+    at = i + n.length;
+  }
+  out.push([text.slice(at), 'en']);
+  return out.filter(([t]) => t.trim());
+}
