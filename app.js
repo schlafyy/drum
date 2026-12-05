@@ -787,9 +787,13 @@ function drive(c) {
 // Off the route (a wrong turn), it glides to the raw GPS position instead.
 let glide = null, glideRaf = 0; // one animation loop at a time
 // A finger on the map pauses the camera: moving it every frame would cancel the drag or pinch in progress.
-let touching = false;
-for (const t of ['touchstart', 'mousedown']) map.getCanvasContainer().addEventListener(t, () => (touching = true), { passive: true });
-for (const t of ['touchend', 'touchcancel', 'mouseup']) addEventListener(t, e => (touching = !!e.touches?.length), { passive: true });
+// Looking around while driving (a drag) re-centres by itself 10 s after the last touch.
+let touching = false, backTimer = null;
+for (const t of ['touchstart', 'mousedown']) map.getCanvasContainer().addEventListener(t, () => { touching = true; clearTimeout(backTimer); }, { passive: true });
+for (const t of ['touchend', 'touchcancel', 'mouseup']) addEventListener(t, e => {
+  touching = !!e.touches?.length;
+  if (!touching && driving && !following) { clearTimeout(backTimer); backTimer = setTimeout(recentre, 10000); }
+}, { passive: true });
 // You: a small 3D-rendered car seen from behind and above, at the map camera's angle (car.png, made with kiln + Blender).
 // It stands upright facing the camera; following, the map turns so the car always drives up the screen.
 const arrow = new maplibregl.Marker({ element: Object.assign(document.createElement('img'), { className: 'car', src: 'car.png', alt: '' }),
@@ -885,16 +889,18 @@ function camPadding() {
   return { top: top + room * 0.55, bottom, left: 0, right: 0 };
 }
 
-// Dragging the map while driving stops the camera following you until you tap Re-centre.
+// Dragging the map while driving stops the camera following you until you tap Re-centre (or wait 10 s).
 map.on('dragstart', () => {
   if (!driving) return;
   following = false;
   document.body.classList.add('free');
 });
-$('#centre').onclick = () => {
+function recentre() {
+  clearTimeout(backTimer);
   following = true; // the glide loop brings the camera back on the next frame
   document.body.classList.remove('free');
-};
+}
+$('#centre').onclick = recentre;
 
 $('#clear').onclick = () => endDrive();
 function endDrive(end = Date.now()) {
@@ -1137,22 +1143,30 @@ const carText = () => (car().lpg ? `LPG ${car().lpg} L, petrol ${car().petrol ??
 let rec = null, recTimer = null;
 async function saveRec() {
   if (!rec) return;
-  const body = JSON.stringify({ ...rec, errors: load('errors') }); // now: End clears rec while we wait for the cache
-  try { await (await caches.open('drum-rec')).put('last-drive.json', new Response(body, { headers: { 'Content-Type': 'application/json' } })); } catch {}
+  const body = JSON.stringify({ ...rec, errors: load('errors') }), name = `drive-${rec.started}.json`; // now: End clears rec while we wait for the cache
+  try {
+    const c = await caches.open('drum-rec');
+    await c.put(name, new Response(body, { headers: { 'Content-Type': 'application/json' } }));
+    for (const old of (await c.keys()).slice(0, -5)) await c.delete(old); // the 5 latest drives; keys come oldest first
+  } catch {}
 }
-let recFile = null; // loaded when the menu opens: iPhone only allows sharing right after a tap, with no waiting in between
+let recFiles = []; // loaded when the menu opens: iPhone only allows sharing right after a tap, with no waiting in between
 async function loadRec() {
-  const res = await (await caches.open('drum-rec')).match('last-drive.json').catch(() => null);
-  recFile = res ? new File([await res.blob()], `drum-drive-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' }) : null;
+  const c = await caches.open('drum-rec').catch(() => null);
+  recFiles = c ? await Promise.all((await c.keys()).map(async k => {
+    const t = +k.url.match(/drive-(\d+)/)?.[1] || Date.now();
+    const at = new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+    return new File([await (await c.match(k)).blob()], `drum-drive-${at}.json`, { type: 'application/json' });
+  })) : [];
 }
 function sendRec() {
-  if (!recFile) return toast('No drive recorded yet');
-  shareFile(recFile).catch(() => {});
+  if (!recFiles.length) return toast('No drive recorded yet');
+  shareFile(...recFiles).catch(() => {});
 }
 // The share sheet (save to Files, AirDrop, mail), or a download on a computer.
-function shareFile(file) {
-  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] });
-  Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }).click();
+function shareFile(...files) {
+  if (navigator.canShare?.({ files })) return navigator.share({ files });
+  for (const file of files) Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }).click();
   return Promise.resolve();
 }
 
@@ -1184,7 +1198,7 @@ $('#menu').onclick = () => (loadRec(), sheet('Drum', [
     if (localStorage.rec) delete localStorage.rec; else localStorage.rec = '1';
     $('#menu').onclick();
   }),
-  listItem([icon('share', 'lead'), 'Send last drive'], 'As a file, to replay on a computer', sendRec),
+  listItem([icon('share', 'lead'), 'Send recorded drives'], 'The last 5, as files to replay on a computer', sendRec),
   listItem([icon('share', 'lead'), 'Back up'], backupText(), backup),
   listItem([icon('download', 'lead'), 'Restore a backup'], 'Replaces what’s on this phone', restore),
   listItem([icon('sim', 'lead'), 'Debug'], sim ? 'Pretending: GPS is simulated' : 'Pretend position and drives', showDebug),
