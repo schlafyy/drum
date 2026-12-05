@@ -308,13 +308,17 @@ export function splitNames(text, names) {
 }
 
 // What the voice says for an instruction: one name per road, not the whole sign. TomTom joins names with slashes
-// ("onto Calea Turzii/DN1/E81", "onto DN1/E81", "towards Turda/Cluj-Napoca"): road numbers go when a name is left,
-// the first number stays when there's none, and of several places only the first is said. The screen keeps it all.
-export function spokenText(msg, roadNumbers = []) {
-  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let s = msg;
-  for (const rn of [...roadNumbers].reverse()) s = s.replace(new RegExp(`\\s*/\\s*${esc(rn)}(?![\\w-])|(?<![\\w-])${esc(rn)}\\s*/\\s*`), '');
-  return s.replace(/\/[^\s,/]+(?:\s[A-ZĂÂÎȘȚŞŢ][^\s,/]*)*/g, ''); // remaining "A/B": keep A
+// ("onto Calea Turzii/DN1/E81", "onto DN1 / E60 / E68", "towards Turda/Cluj-Napoca"): a street name wins over
+// road numbers, else the first number; of several places only the first. Numbers in brackets go. The screen keeps it all.
+const ROAD_NO = /^(?:A|E|DN|DJ|DC)\d+[A-Z]?$/;
+export function spokenText(msg) {
+  const word = '[A-ZĂÂÎȘȚŞŢ0-9][^\\s/,()]*', name = `${word}(?: (?:de |din |lui |la |cu |și )?${word})*`;
+  return msg
+    .replace(/\s*\((?:\s*(?:A|E|DN|DJ|DC)\d+[A-Z]?\s*[,/]?)+\)/g, '') // "DN1 (E60, E68)"
+    .replace(new RegExp(`${name}(?:\\s*/\\s*${name})+`, 'g'), chain => {
+      const parts = chain.split(/\s*\/\s*/);
+      return parts.find(p => !ROAD_NO.test(p)) ?? parts[0];
+    });
 }
 
 // The night map: OpenFreeMap's detailed "liberty" style recoloured into the cluster's navy (about as bright as "fiord",
@@ -382,4 +386,22 @@ export function sightsAhead(elements, points, cum, from, near = 5000) {
     .filter(s => s.offBy < near && s.along > cum[from])
     .map(s => ({ ...s, ahead: s.along - cum[from] }))
     .sort((a, b) => a.ahead - b.ahead);
+}
+
+// Towns a route goes through (within `near` m of it), biggest first, leaving out where it starts and ends.
+// `towns` is [[name, lat, lon, population], ...].
+export function townsOn(towns, points, near = 1500) {
+  const lats = points.map(p => p.latitude), lons = points.map(p => p.longitude), pad = .03;
+  const [s, n, w, e] = [Math.min(...lats) - pad, Math.max(...lats) + pad, Math.min(...lons) - pad, Math.max(...lons) + pad];
+  const step = Math.max(1, Math.floor(points.length / 2000)), pts = points.filter((_, i) => i % step === 0); // plenty for 1.5 km
+  const ends = [points[0], points.at(-1)];
+  return towns.filter(([, lat, lon]) => lat > s && lat < n && lon > w && lon < e)
+    .map(([name, lat, lon, pop]) => ({ name, pop, p: { latitude: lat, longitude: lon } }))
+    .filter(t => ends.every(x => distance(x, t.p) > 6000) && pts.some(x => distance(x, t.p) < near))
+    .sort((a, b) => b.pop - a.pop);
+}
+// "Via" line for a route: its biggest towns (up to `n`), in the order you reach them.
+export function viaTowns(towns, points, cum, n = 3) {
+  return townsOn(towns, points).slice(0, n)
+    .map(t => ({ ...t, along: locate(points, cum, t.p, 0).along })).sort((a, b) => a.along - b.along).map(t => t.name);
 }

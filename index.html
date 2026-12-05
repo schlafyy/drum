@@ -65,6 +65,7 @@
   #gauges div:first-child b { color: var(--amber); }
   #info { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--dim); font-size: 16px; }
   #info .late { color: var(--amber); }
+  #info .via { flex-basis: 100%; color: var(--ink); font-weight: 600; } /* the biggest towns on the way, in order */
   #limit.guess { opacity: .7; } /* Romania's default for the road, not a real sign: a little faded */
   .car { width: 32px; height: 45px; filter: drop-shadow(0 3px 3px #0a0f1a8c); } /* you, while driving: car.png is the 3x render */
   body.driving .maplibregl-user-location-dot, body.driving .maplibregl-user-location-accuracy-circle, body.driving .simdot { display: none; } /* the car shows where you are */
@@ -75,6 +76,7 @@
   #choices { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
   #choices button { flex: 1; min-width: 0; display: grid; padding: 6px 4px; border: 1.5px solid var(--bezel); border-radius: 12px; background: var(--well); font-size: 16px; white-space: nowrap; }
   #choices button.on { border-color: var(--amber); color: var(--amber); }
+  #choices .via { overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
   #btns { display: flex; gap: 8px; margin-top: 12px; }
   #btns button, #side button { flex: 1; min-height: 50px; border: 1px solid #384a63; border-bottom-width: 3px; border-radius: 14px; background: linear-gradient(#2a384c, #1e2938); font-size: 19px; font-weight: 700; }
   #btns button:active, #side button:active { border-bottom-width: 1px; transform: translateY(2px); } /* keys press down like physical buttons */
@@ -142,6 +144,7 @@
   .lamp { display: flex; white-space: nowrap; border: 0; min-height: 30px; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 9px; background: #0b1018; color: #34435a; font-size: 15px; }
   .lamp .i { width: 20px; height: 20px; }
   .lamp { position: relative; } .lamp::before { content: ''; position: absolute; inset: -8px 0; } /* taller tap area, same look */
+  .lamp em { font-style: normal; } .lamp.mid em { display: none; }
   .lamp:not(.on), .lamp.short span { display: none; } /* like a car's tell-tales: invisible until they have something to say */
   .lamp.on { color: var(--amber); box-shadow: inset 0 0 0 1px #FFB02055; } .lamp.on .i { filter: drop-shadow(0 0 4px #FFB020aa); }
   .lamp.on.severe { color: var(--alarm); box-shadow: inset 0 0 0 1px #FF4D4D55; } .lamp.on.severe .i { filter: drop-shadow(0 0 4px #FF4D4Daa); }

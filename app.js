@@ -1,7 +1,7 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, spokenDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
-  sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead, sightsQuery, sightsAhead,
+  sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead, sightsQuery, sightsAhead, townsOn, viaTowns,
   laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, dialSegments, bearing, limitAt, rankVoices, voiceQuality, splitNames, spokenText, nightStyle,
 } from './route.js';
 
@@ -359,7 +359,7 @@ function pick(n, fit) {
     lanes: sections.filter(x => x.sectionType === 'LANES'),
     urban: sections.filter(x => x.sectionType === 'URBAN'),
     motorway: sections.filter(x => x.sectionType === 'MOTORWAY'),
-    cameras: [], weather: [], arrivalWx: null,
+    cameras: [], weather: [], arrivalWx: null, via: viaTowns(TOWNS, points, cumulative(points)),
     legEnds: r.legs.slice(0, -1).map(l => (legEnd += l.summary.lengthInMeters)), // where each stop is
     passes: closedPasses(points, new Date()),
     alt: null,
@@ -397,12 +397,15 @@ function pick(n, fit) {
   weather(trip);
   lpgPrice().then(() => !driving && trip && showTrip(trip.total, trip.time)).catch(() => {});
   $('#warn').replaceChildren(...trip.passes.flatMap((p, k) => [k ? '\n' : '', icon('alert'), `${p.name}: ${p.note}`]));
+  // each choice names the biggest town only it goes through ("via Sibiu"), so the three are easy to tell apart
+  choices.forEach(c => (c.towns ??= townsOn(TOWNS, c.legs.flatMap(l => l.points)).map(t => t.name)));
   $('#choices').replaceChildren(...(choices.length > 1 ? choices.map((c, k) => {
     const b = document.createElement('button');
-    const time = document.createElement('b'), km = document.createElement('small');
+    const time = document.createElement('b'), km = document.createElement('small'), own = c.towns.find(t => choices.every(o => o === c || !o.towns.includes(t)));
     time.textContent = fmtDuration(c.summary.travelTimeInSeconds);
     km.textContent = `${Math.round(c.summary.lengthInMeters / 1000)} km`;
     b.append(time, km);
+    if (own) b.append(Object.assign(document.createElement('small'), { className: 'via', textContent: `via ${own}` }));
     b.className = k === n ? 'on' : '';
     b.onclick = () => pick(k, false);
     return b;
@@ -444,6 +447,7 @@ function showTrip(metres, seconds) {
   $('#garrive').textContent = arrive;
   $('#gkm').textContent = (metres / 1000).toFixed(metres < 10000 ? 1 : 0);
   const facts = [
+    trip.via.length && !driving && [`Via ${trip.via.join(', ')}`, 'via'],
     trip.delay >= 60 ? [`+${fmtDuration(trip.delay)} in traffic`, 'late'] : ['No traffic delays'],
     jams && [`${jams} slowdown${jams > 1 ? 's' : ''}`],
     stops.length && [`${stops.length} stop${stops.length > 1 ? 's' : ''}`],
@@ -703,18 +707,18 @@ function drive(c) {
   const lamp = $('#linc');
   lamp.className = inc ? `lamp on${incidentSevere(inc.x) ? ' severe' : ''}` : 'lamp';
   lamp.querySelector('use').setAttribute('href', `#i-${inc ? incidentIcon(inc.x) : 'car'}`);
-  lamp.querySelector('span').textContent = inc ? (inc.d > 0 ? fmtDistance(inc.d) : 'here') : ''; // the icon says what it is
+  lampText(lamp, inc ? incidentText(inc.x) : '', inc ? (inc.d > 0 ? fmtDistance(inc.d) : 'here') : '');
   lamp.title = inc ? incidentText(inc.x) : '';
   lamp.dataset.d = inc?.d ?? 0;
   lamp.onclick = inc ? () => toast(`${incidentText(inc.x)}: ${facts(inc.x).join(', ')}`) : null;
   const driven = Date.now() - log.since;
   $('#lbreak').classList.toggle('on', driven > BREAK_AFTER);
-  $('#lbreak span').textContent = `${Math.floor(driven / 3600e3)}:${String(Math.floor(driven / 60e3) % 60).padStart(2, '0')}`; // driving without a break
+  lampText($('#lbreak'), 'Driving', `${Math.floor(driven / 3600e3)}:${String(Math.floor(driven / 60e3) % 60).padStart(2, '0')}`); // without a break
 
   const cam = t.cameras.map(x => ({ ...x, d: x.at - at.along })).find(x => x.d > -30 && x.d < 1500);
   const lcam = $('#lcam');
   lcam.classList.toggle('on', !!cam);
-  lcam.querySelector('span').textContent = cam ? (cam.d > 30 ? fmtDistance(cam.d) : 'here') : '';
+  lampText(lcam, 'Camera', cam ? (cam.d > 30 ? fmtDistance(cam.d) : 'here') : '');
   lcam.dataset.d = cam?.d ?? 0;
   lcam.title = cam ? `Speed camera${cam.limit ? `, limit ${cam.limit} km/h` : ''}` : '';
   lcam.onclick = cam ? () => toast(lcam.title) : null;
@@ -728,7 +732,7 @@ function drive(c) {
   lwx.classList.toggle('on', !!wx);
   if (wx) {
     lwx.querySelector('use').setAttribute('href', `#i-${wx.kind}`);
-    lwx.querySelector('span').textContent = wx.at > at.along ? fmtDistance(wx.at - at.along) : 'now';
+    lampText(lwx, wx.kind[0].toUpperCase() + wx.kind.slice(1), wx.at > at.along ? fmtDistance(wx.at - at.along) : 'now');
     lwx.title = wxText(wx);
     lwx.dataset.d = wx.at - at.along;
     lwx.onclick = () => toast(wxText(wx));
@@ -753,12 +757,12 @@ function drive(c) {
     if (lanes) $('#lanes').innerHTML = lanes.lanes.map(laneSvg).join('');
     if (dist <= now && !t.spoken.has(k + 'now')) {
       t.spoken.add(k + 'now').add(k + 'soon');
-      say(spokenText(step.message, step.roadNumbers), false, [step.street, step.signpostText]);
+      say(spokenText(step.message), false, [step.street, step.signpostText]);
     } else if (dist <= soon && dist > now * 1.5 && !t.spoken.has(k + 'soon')) {
       t.spoken.add(k + 'soon');
       say(step.instructionType === 'LOCATION_ARRIVAL'
         ? `Your destination is in ${spokenDistance(dist)}`
-        : `In ${spokenDistance(dist)}, ${spokenText(step.message, step.roadNumbers)}`, false, [step.street, step.signpostText]);
+        : `In ${spokenDistance(dist)}, ${spokenText(step.message)}`, false, [step.street, step.signpostText]);
     }
   } else {
     $('#ndist').replaceChildren(Object.assign(document.createElement('small'), { textContent: 'Arrived' }));
@@ -815,13 +819,16 @@ function glideFrame(now) {
   const end = trip.cum.at(-1);
   // the speed this frame: closing in on the fix for 2 s, then the fix's speed; no fix for 3 s (tunnel): ease to a stop, don't guess
   const since = (now - g.t) / 1000, want = since < 2 ? g.want : since < 3 ? g.speed : 0;
-  g.vel += (want - g.vel) * k(.2); // speed changes ease in, like a car's
+  // speed changes ease in, and no harder than a car can (4 m/s² up, 6 down): a GPS fix that cuts a corner can't make it surge
+  const dt = (now - g.frame) / 1000;
+  g.vel += Math.max(-6 * dt, Math.min(4 * dt, (want - g.vel) * k(.4)));
   g.shown = Math.min(end, g.shown + g.vel * (now - g.frame) / 1000);
   let heading, to;
   if (g.on) {
     to = pointAt(trip.points, trip.cum, g.shown);
-    const ahead = pointAt(trip.points, trip.cum, Math.min(end, g.shown + 30));
-    heading = g.shown < end - 1 ? bearing(to, ahead) : g.bearing; // the road 30 m ahead: turns start smoothly
+    // the road right here (a few metres either side), so the car turns at the corner, not before it
+    const span = Math.max(4, g.vel * .4), behind = pointAt(trip.points, trip.cum, Math.max(0, g.shown - span));
+    heading = g.shown < end - 1 ? bearing(behind, pointAt(trip.points, trip.cum, Math.min(end, g.shown + span))) : g.bearing;
   } else { // off the route: carry on from the last fix along its heading at its speed (up to 2 s), not stop-start
     const r = g.raw, moving = r.speed > 1 && Number.isFinite(r.heading), m = moving ? Math.min(since, 2) * g.speed : 0, h = r.heading * Math.PI / 180;
     to = { latitude: r.latitude + m * Math.cos(h) / 111320, longitude: r.longitude + m * Math.sin(h) / (111320 * Math.cos(r.latitude * Math.PI / 180)) };
@@ -832,16 +839,18 @@ function glideFrame(now) {
   const fade = 1 - k(.6), cfade = 1 - k(.5); // (before g.frame moves on: k() measures this frame)
   g.dLat *= fade; g.dLon *= fade;
   g.lat = to.latitude + g.dLat; g.lon = to.longitude + g.dLon;
-  g.bearing += (((heading - g.bearing + 540) % 360) - 180) * k(.35);
+  const turnBy = (from, to, f) => from + (((to - from + 540) % 360) - 180) * f;
+  g.bearing = turnBy(g.bearing, heading, k(.3));
+  g.camBearing = turnBy(g.camBearing ?? g.bearing, g.bearing, k(.6)); // the car turns first, the map follows it round
   // Junctions: zoom in from about 10 s before the next turn until just past it, like Google Maps, then back out.
-  const base = g.v > 20 ? 15 : 16.5, turn = g.on && trip.steps.find(s => s.routeOffsetInMeters > g.shown - 25 && !/^(DEPART|STRAIGHT)/.test(s.maneuver));
+  const base = 16.5 - 1.5 * Math.min(1, Math.max(0, (g.vel - 10) / 12)), turn = g.on && trip.steps.find(s => s.routeOffsetInMeters > g.shown - 25 && !/^(DEPART|STRAIGHT)/.test(s.maneuver));
   const near = turn && turn.routeOffsetInMeters - g.shown < Math.max(150, g.vel * 10);
-  g.zoom += ((near ? Math.min(base + 1.5, 17.5) : base) - g.zoom) * k(near ? .8 : 1.5); // in a little quicker than out
+  g.zoom += ((near ? Math.min(base + 1, 17.5) : base) - g.zoom) * k(near ? 1.2 : 2); // in a little quicker than out
   // grey behind the car, twice a second (plenty under the car); not while it glides to a new place, or the grey would run ahead
   if (g.on && now - (g.drawn ?? 0) > 500 && Math.abs(g.dLat) + Math.abs(g.dLon) < 2e-5) { g.drawn = now; showDriven(g.shown); }
   for (const side of ['top', 'bottom']) g.padNow[side] += (g.pad[side] - g.padNow[side]) * k(.3); // the panels changing height: ease
   g.frame = now;
-  arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing - map.getBearing()); // 0 while following
+  arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing - map.getBearing());
   if (!arrow.getElement().isConnected) arrow.addTo(map);
   // jumpTo every frame also ends the locate button's own follow mode, which would pull the camera to the raw GPS
   // the camera eases onto the car when it starts following (Go, Re-centre) instead of jumping there
@@ -851,18 +860,22 @@ function glideFrame(now) {
   }
   g.following = following;
   g.cLat = (g.cLat ?? 0) * cfade; g.cLon = (g.cLon ?? 0) * cfade;
-  if (following && !touching) map.jumpTo({ center: [g.lon + g.cLon, g.lat + g.cLat], bearing: g.bearing, pitch: 50, zoom: g.zoom, padding: { ...g.padNow } });
+  if (following && !touching) map.jumpTo({ center: [g.lon + g.cLon, g.lat + g.cLat], bearing: g.camBearing, pitch: 50, zoom: g.zoom, padding: { ...g.padNow } });
   glideRaf = requestAnimationFrame(glideFrame);
 }
 
 // Too many lamps for the row: the farthest lamps keep only their icon.
+// Lamps say what they are ("Fog 25 km") while the row has room; when it fills, the farthest drop the word first,
+// then their distance too (the nearest always keeps its distance).
+function lampText(lamp, word, value) {
+  lamp.querySelector('span').replaceChildren(Object.assign(document.createElement('em'), { textContent: `${word} ` }), value);
+}
 function fitLamps() {
   const row = $('#lamps'), lamps = [...row.querySelectorAll('.lamp.on')].sort((a, b) => (+a.dataset.d || 0) - (+b.dataset.d || 0));
-  lamps.forEach(l => l.classList.remove('short'));
-  for (const l of lamps.slice(1).reverse()) {
-    if (row.scrollWidth <= row.clientWidth) break;
-    l.classList.add('short');
-  }
+  const fits = () => row.scrollWidth <= row.clientWidth;
+  lamps.forEach(l => l.classList.remove('mid', 'short'));
+  for (const l of [...lamps].reverse()) { if (fits()) return; l.classList.add('mid'); }
+  for (const l of lamps.slice(1).reverse()) { if (fits()) return; l.classList.add('short'); }
 }
 
 function camPadding() {
@@ -1131,7 +1144,7 @@ const backupText = () => (localStorage.backupAt ? `Last one ${new Date(+localSto
 $('#menu').onclick = () => (loadRec(), sheet('Drum', [
   listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),
   listItem([icon('car', 'lead'), 'Car'], carText(), setCar),
-  listItem([icon('sound', 'lead'), 'Voice'], voiceFor('en')?.name ?? 'The phone’s default', showVoices),
+  listItem([icon('sound', 'lead'), 'Voice'], voiceFor('en') ? `${voiceFor('en').name}${voiceQuality(voiceFor('en')) < 2 ? ', basic: tap for a natural one' : ''}` : 'The phone’s default', showVoices),
   listItem([icon('rec', 'lead'), 'Record my drives'], localStorage.rec ? 'On: the next drives are recorded' : 'Off', () => {
     if (localStorage.rec) delete localStorage.rec; else localStorage.rec = '1';
     $('#menu').onclick();

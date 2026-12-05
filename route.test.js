@@ -237,12 +237,19 @@ test('Romanian names are split out for the Romanian voice', () => {
 
 import { spokenText } from './route.js';
 test('the voice says one name per road', () => {
-  assert.equal(spokenText('Turn right onto Calea Turzii/DN1/E81', ['DN1', 'E81']), 'Turn right onto Calea Turzii');
-  assert.equal(spokenText('Turn right onto DN1/E81', ['DN1', 'E81']), 'Turn right onto DN1');
-  assert.equal(spokenText('Keep left onto DN1/E60/Calea Florești towards Turda/Cluj-Napoca', ['DN1', 'E60']), 'Keep left onto Calea Florești towards Turda');
-  assert.equal(spokenText('Take the exit onto A3 towards Târgu Mureș/Sighișoara then keep left', ['A3']), 'Take the exit onto A3 towards Târgu Mureș then keep left');
-  assert.equal(spokenText('Turn left onto Strada Horea'), 'Turn left onto Strada Horea');
-  assert.equal(spokenText('Turn left onto DN1C/DN1', ['DN1C', 'DN1']), 'Turn left onto DN1C'); // DN1 inside DN1C is left alone
+  const cases = [
+    ['Turn right onto Calea Turzii/DN1/E81', 'Turn right onto Calea Turzii'],
+    ['Turn right onto DN1/E81', 'Turn right onto DN1'],
+    ['Turn left onto DN1/E60/E68', 'Turn left onto DN1'],
+    ['Turn left onto DN1 / E60 / E68 towards Brașov', 'Turn left onto DN1 towards Brașov'],
+    ['Keep left onto DN1/E60/Calea Florești towards Turda/Cluj-Napoca', 'Keep left onto Calea Florești towards Turda'],
+    ['Take the exit onto A3 towards Târgu Mureș/Sighișoara then keep left', 'Take the exit onto A3 towards Târgu Mureș then keep left'],
+    ['Continue on DN1 (E60, E68)', 'Continue on DN1'],
+    ['Turn right onto Strada Piața de Flori/DJ107', 'Turn right onto Strada Piața de Flori'],
+    ['Turn left onto Strada Horea', 'Turn left onto Strada Horea'],
+    ['Turn left onto DN1C/DN1', 'Turn left onto DN1C'],
+  ];
+  for (const [msg, want] of cases) assert.equal(spokenText(msg), want);
 });
 
 import { nightStyle } from './route.js';
@@ -288,4 +295,14 @@ test('sights: kinds, query and order along the road', () => {
     { tags: { name: 'Behind', tourism: 'zoo' }, lat: 44.99, lon: 25 },
   ];
   assert.deepEqual(sightsAhead(els, pts, cum, 0).map(s => [s.name, s.kind]), [['A', 'Castle'], ['B', 'Waterfall']]);
+});
+
+import { townsOn, viaTowns } from './route.js';
+test('towns on a route: biggest, in road order, not the ends', () => {
+  const pts = [], T = [['Start', 45, 25, 900000], ['Suburb', 45.03, 25, 90000], ['Small', 45.1, 25.001, 5000], ['Big', 45.3, 25.002, 200000],
+    ['Mid', 45.2, 24.999, 40000], ['Off', 45.2, 25.2, 300000], ['End', 45.4, 25, 800000]];
+  for (let i = 0; i <= 400; i++) pts.push({ latitude: 45 + i * .001, longitude: 25 });
+  const cum = cumulative(pts);
+  assert.deepEqual(townsOn(T, pts).map(t => t.name), ['Big', 'Mid', 'Small']);
+  assert.deepEqual(viaTowns(T, pts, cum, 2), ['Mid', 'Big']);
 });

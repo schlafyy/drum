@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T01:52:10.962947+00:00",
+  "generatedAt": "2026-12-05T02:09:01.169972+00:00",
   "title": "Design System: Drum",
   "extensions": {
     "colorMeta": {
@@ -420,7 +420,7 @@
       "Amber means \"read this first\"; red means \"act now\"; road shields keep their real colours.",
       "Instruments behave like instruments: the dial's segments light up as the number counts, the odometer wheels roll forward, lamps are dark until lit.",
       "Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.",
-      "The voice gives directions; everything else is shown, not spoken. It says one name per road: \"onto Calea Turzii\", not \"onto Calea Turzii slash DN1 slash E81\" (road numbers only when there's no name, and only the first; only the first of several places on a sign). The screen keeps the whole sign. It's the most natural English voice on the phone (Premium, then Enhanced, then basic; novelty voices never), or the one picked in Menu, Voice, and street and town names are read by a Romanian voice when the phone has one."
+      "The voice gives directions; everything else is shown, not spoken. It says one name per road: \"onto Calea Turzii\", not \"onto Calea Turzii slash DN1 slash E81\"; \"onto DN1\", not \"DN1, E60, E68\" (a street name wins over road numbers, else the first number; numbers in brackets are dropped; only the first of several places on a sign). The Voice row in the menu says when the voice in use is the phone's basic one. The screen keeps the whole sign. It's the most natural English voice on the phone (Premium, then Enhanced, then basic; novelty voices never), or the one picked in Menu, Voice, and street and town names are read by a Romanian voice when the phone has one."
     ],
     "rules": [
       {
