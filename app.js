@@ -1063,7 +1063,8 @@ const fromTomTom = r => ({ name: r.poi?.name ?? r.address?.freeformAddress, lat:
 // Places to visit (castles, caves, parks, zoos, viewpoints...) within 10 km of you, from TomTom.
 // TomTom's category numbers are looked up by name once, with the key, and kept.
 async function sightCategories() {
-  if (!localStorage.sightCats) keep('sightCats', pickCategories((await api(`search/2/poiCategories.json?language=${LANG}`)).poiCategories ?? []));
+  if (!load('sightCats').length) keep('sightCats', pickCategories((await api(`search/2/poiCategories.json?language=${LANG}`)).poiCategories ?? []));
+  if (!load('sightCats').length) throw new Error('TomTom has no categories for places to visit'); // never search every shop instead
   return load('sightCats');
 }
 $('#sights').onclick = async () => {
