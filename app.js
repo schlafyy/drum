@@ -836,10 +836,14 @@ function glideFrame(now) {
   g.shown = Math.min(end, g.shown + g.vel * (now - g.frame) / 1000);
   let heading, to;
   if (g.on) {
-    to = pointAt(trip.points, trip.cum, g.shown);
-    // the road right here (a few metres either side), so the car turns at the corner, not before it
-    const span = Math.max(4, g.vel * .4), behind = pointAt(trip.points, trip.cum, Math.max(0, g.shown - span));
-    heading = g.shown < end - 1 ? bearing(behind, pointAt(trip.points, trip.cum, Math.min(end, g.shown + span))) : g.bearing;
+    // The route line has sharp corners (a 90° kink at a junction, a polygon round a roundabout). The car rounds them like a
+    // real one: its place is the line averaged over a few metres either side, and it points along that curve, so its nose
+    // always faces where it's going instead of sliding round the kink and turning afterwards.
+    const span = Math.max(6, g.vel * .8), at = s => pointAt(trip.points, trip.cum, Math.max(0, Math.min(end, g.shown + s)));
+    let la = 0, lo = 0;
+    for (let i = -4; i <= 4; i++) { const p = at(span * i / 4); la += p.latitude; lo += p.longitude; }
+    to = { latitude: la / 9, longitude: lo / 9 };
+    heading = g.shown < end - 1 ? bearing(at(-span), at(span)) : g.bearing;
   } else { // off the route: carry on from the last fix along its heading at its speed (up to 2 s), not stop-start
     const r = g.raw, moving = r.speed > 1 && Number.isFinite(r.heading), m = moving ? Math.min(since, 2) * g.speed : 0, h = r.heading * Math.PI / 180;
     to = { latitude: r.latitude + m * Math.cos(h) / 111320, longitude: r.longitude + m * Math.sin(h) / (111320 * Math.cos(r.latitude * Math.PI / 180)) };
@@ -851,7 +855,7 @@ function glideFrame(now) {
   g.dLat *= fade; g.dLon *= fade;
   g.lat = to.latitude + g.dLat; g.lon = to.longitude + g.dLon;
   const turnBy = (from, to, f) => from + (((to - from + 540) % 360) - 180) * f;
-  g.bearing = turnBy(g.bearing, heading, k(.3));
+  g.bearing = turnBy(g.bearing, heading, k(g.on ? .1 : .3)); // on the line the heading is already smooth
   g.camBearing = turnBy(g.camBearing ?? g.bearing, g.bearing, k(.6)); // the car turns first, the map follows it round
   // Junctions: zoom in from about 10 s before the next turn until just past it, like Google Maps, then back out.
   const base = 16.5 - 1.5 * Math.min(1, Math.max(0, (g.vel - 10) / 12)), turn = g.on && trip.steps.find(s => s.routeOffsetInMeters > g.shown - 25 && !/^(DEPART|STRAIGHT)/.test(s.maneuver));
