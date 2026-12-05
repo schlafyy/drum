@@ -774,7 +774,12 @@ function drive(c) {
     $('#tulip').innerHTML = tulip('ARRIVE');
     $('#lanes').hidden = true;
   }
-  if (left < 100) log.arrived = true;
+  // Arrived: at the route's end, or parked near the place (the route often runs on round a car park). The time card
+  // ends when you stopped there, not when End is tapped.
+  if (left < 100 || (!t.legEnds.length && distance(c, { latitude: dest.lat, longitude: dest.lon }) < 150)) {
+    log.arrived = true;
+    if (!log.arrivedAt || (c.speed ?? 0) > 1) log.arrivedAt = Date.now();
+  }
 
   glideFix(c, at, v);
 }
@@ -905,6 +910,7 @@ $('#centre').onclick = recentre;
 $('#clear').onclick = () => endDrive();
 function endDrive(end = Date.now()) {
   let done = null;
+  if (log?.arrivedAt) end = Math.min(end, log.arrivedAt);
   popup?.remove();
   if (log && log.m > 300) {
     endStage(log.arrived ? log.to : (here && nearestTown(here)) || 'End', end);
