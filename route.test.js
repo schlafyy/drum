@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { routeFeatures, fmtDuration, fmtDistance, cumulative, locate, distance, incidentText, incidentIcon, closedPasses, tilesAlong, turnAngle, gaugeTime } from './route.js';
+import { routeFeatures, fmtDuration, fmtDistance, cumulative, locate, distance, incidentText, incidentIcon, closedPasses, tollsOn, tilesAlong, turnAngle, gaugeTime } from './route.js';
 
 const pts = [0, 1, 2, 3, 4].map(i => ({ latitude: 45 + i, longitude: 25 + i }));
 
@@ -253,4 +253,10 @@ test('TomTom categories by name, opening hours as text', () => {
   assert.equal(hoursText(oh, at('2026-12-05', '19:00')).status, 'Closed, opens Mon 09:00');
   assert.equal(hoursText(oh, at('2026-12-05', '07:00')).status, 'Closed, opens 09:00');
   assert.equal(hoursText({ timeRanges: [] }), null);
+});
+
+test('toll bridges on the route: A2 over the Danube yes, Cluj no', () => {
+  const a2 = [{ latitude: 44.336, longitude: 28.03 }, { latitude: 44.341, longitude: 28.012 }];
+  assert.deepEqual(tollsOn(a2).map(b => b.name), ['Fetești–Cernavodă bridge (A2)']);
+  assert.equal(tollsOn([{ latitude: 46.77, longitude: 23.6 }]).length, 0);
 });

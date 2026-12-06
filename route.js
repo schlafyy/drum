@@ -72,9 +72,19 @@ export const PASSES = [
   { name: 'Transalpina', at: [45.3452, 23.6567], note: 'Rânca – Obârșia Lotrului is usually closed in winter',
     closed: d => d.getMonth() >= 10 || d.getMonth() < 5 },
 ];
+const over = (points, at) => points.some(q => Math.abs(q.latitude - at[0]) < 0.01 && Math.abs(q.longitude - at[1]) < 0.014); // about 1 km
 // Passes the route goes over (within about 1 km of the summit) that are usually closed on `date`.
-export const closedPasses = (points, date) => PASSES.filter(p => p.closed(date) &&
-  points.some(q => Math.abs(q.latitude - p.at[0]) < 0.01 && Math.abs(q.longitude - p.at[1]) < 0.014));
+export const closedPasses = (points, date) => PASSES.filter(p => p.closed(date) && over(points, p.at));
+
+// Bridges with their own toll on top of the rovinietă (places: OpenStreetMap, Dec 2026; Brăila's bridge is free).
+// shortcut: fixed prices from news reports; TollRo was announced to end the A2 and DN2A tolls on 1 Oct 2026, not confirmed
+export const TOLLS = [
+  { name: 'Fetești–Cernavodă bridge (A2)', at: [44.3386, 28.0224], note: 'toll, 19 lei: SMS "POD" and your plate to 7577, or online, by midnight the next day (may be free since TollRo, Oct 2026)' },
+  { name: 'Giurgeni–Vadu Oii bridge (DN2A)', at: [44.7537, 27.8797], note: 'toll, 16 lei at the barrier, cash or card (may be free since TollRo, Oct 2026)' },
+  { name: 'Giurgiu–Ruse bridge', at: [43.8937, 26.001], note: 'toll, paid at the booth' },
+  { name: 'Calafat–Vidin bridge', at: [44.0068, 22.9471], note: 'toll, about 6 € at the booth' },
+];
+export const tollsOn = points => TOLLS.filter(p => over(points, p.at));
 
 // Map tiles covering the route (plus `pad` tiles either side) at the given zoom levels, as "z/x/y".
 export function tilesAlong(points, zooms, pad = 1) {

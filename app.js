@@ -1,6 +1,6 @@
 import {
   routeFeatures, line, fmtDuration, fmtDistance, cumulative, locate, distance,
-  incidentText, incidentIcon, incidentSevere, closedPasses, tilesAlong, gaugeTime,
+  incidentText, incidentIcon, incidentSevere, closedPasses, tollsOn, tilesAlong, gaugeTime,
   sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead, townsOn, pickCategories, hoursText,
   laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, bearing, limitAt, nightStyle,
 } from './route.js';
@@ -72,11 +72,13 @@ map.on('style.load', () => { // first load and after every day/night switch
   map.addSource('towns', { type: 'geojson', data: townData });
   map.addSource('driven', { type: 'geojson', data: drivenData });
   const round = { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'z'] };
+  // the route goes over every road, bridge and building but under street names and road numbers (the map's last labels)
+  const all = map.getStyle().layers, labels = all[all.findLastIndex(l => l.type !== 'symbol') + 1]?.id;
   map.addLayer({ id: 'route-edge', type: 'line', source: 'route', layout: round,
-    paint: { 'line-color': ['case', ['has', 'alt'], '#4A5670', '#0A2259'], 'line-width': lineWidth(6) } });
-  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': lineWidth(0) } });
+    paint: { 'line-color': ['case', ['has', 'alt'], '#4A5670', '#0A2259'], 'line-width': lineWidth(6) } }, labels);
+  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': lineWidth(0) } }, labels);
   map.addLayer({ id: 'driven', type: 'line', source: 'driven', layout: round,
-    paint: { 'line-color': '#7D8AA3', 'line-width': lineWidth(0) } });
+    paint: { 'line-color': '#7D8AA3', 'line-width': lineWidth(0) } }, labels);
   // the towns the chosen route goes through, marked on the map (drawn on top, so they win over the map's own labels)
   map.addLayer({ id: 'towns-dot', type: 'circle', source: 'towns',
     paint: { 'circle-radius': 5, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#0A2259', 'circle-stroke-width': 2.5 } });
@@ -373,7 +375,7 @@ function pick(n, fit) {
     motorway: sections.filter(x => x.sectionType === 'MOTORWAY'),
     cameras: [], weather: [], arrivalWx: null,
     legEnds: r.legs.slice(0, -1).map(l => (legEnd += l.summary.lengthInMeters)), // where each stop is
-    passes: closedPasses(points, new Date()),
+    passes: [...closedPasses(points, new Date()), ...tollsOn(points)],
     alt: null,
     ahead: sections.filter(x => x.sectionType === 'TRAFFIC' && notable(x)).sort((a, b) => a.startPointIndex - b.startPointIndex),
     at: Date.now(), i: 0, off: 0,
@@ -412,7 +414,7 @@ function pick(n, fit) {
   $('#choices').replaceChildren(...(choices.length > 1 ? choices.map((c, k) => {
     const b = document.createElement('button');
     const time = document.createElement('b'), km = document.createElement('small');
-    time.textContent = fmtDuration(c.summary.travelTimeInSeconds);
+    time.textContent = fmtDuration(c.summary.travelTimeInSeconds * pace());
     km.textContent = `${Math.round(c.summary.lengthInMeters / 1000)} km`;
     b.append(time, km);
     b.className = k === n ? 'on' : '';
@@ -449,7 +451,15 @@ map.on('click', 'route', e => {
   if (alt != null && !driving) pick(alt, false);
 });
 
+// Your own pace: how long your trips really took against TomTom's time when you set off (the middle of your last 20
+// trips that reached the place without stops; from 5 such trips, and never more than 15% either way)
+function pace() {
+  const r = load('trips').filter(t => t.arrived && t.eta > t.date && t.min > 5 && (t.stages?.length ?? 1) <= 1).slice(0, 20)
+    .map(t => (t.end - t.date) / (t.eta - t.date)).sort((a, b) => a - b);
+  return r.length < 5 ? 1 : Math.min(1.15, Math.max(.85, r[r.length >> 1]));
+}
 function showTrip(metres, seconds) {
+  seconds *= pace();
   const arrive = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const jams = trip.traffic.length;
   [$('#gleft').textContent, $('#gleftunit').textContent] = gaugeTime(seconds);
@@ -469,13 +479,11 @@ function showTrip(metres, seconds) {
     if (cls) span.className = cls;
     return span;
   }));
-  return arrive;
-}
-
-// Like the last line of a distance sign: the destination, its arrival time and km.
-function showDest(left, arrive) { // the odometer shares this row, so it's updated in place, not rebuilt
+  // the driving row (like the last line of a distance sign), shared with the odometer, so updated in place
+  const [n, unit] = gaugeTime(seconds);
+  [$('#dleft').textContent, $('#dleftu').textContent] = [n, unit.replace(' left', '')];
   $('#deta').textContent = arrive;
-  $('#dkm').textContent = Math.max(1, Math.round(left / 1000));
+  $('#dkm').textContent = Math.max(1, Math.round(metres / 1000));
 }
 
 // Altitude along the route (Open-Meteo, free, no key). Skipped quietly without signal.
@@ -602,6 +610,7 @@ const unfollow = () => map.jumpTo({ center: map.getCenter() });
 // --- Driving ---
 $('#go').onclick = () => startDrive();
 function startDrive(old) {
+  parkedPin?.remove();
   driving = following = true;
   document.body.classList.add('driving');
   drivingMap();
@@ -620,6 +629,8 @@ function startDrive(old) {
   if (Date.now() - trip.at > 120000) refresh().catch(() => {}); // route was planned a while ago: fresh traffic
   if (here) drive(here);
   saveDrive();
+  const rov = +localStorage.rovinieta;
+  if (!old && rov && rov - Date.now() < 3 * 864e5) toast(rov < Date.now() ? `Your rovinietă ran out on ${rovDay()}: buy one at erovinieta.ro` : `Your rovinietă runs out on ${rovDay()}`);
 }
 
 let rerouted = 0;
@@ -644,12 +655,17 @@ function drive(c) {
   }
 
   const left = Math.max(0, t.total - at.along);
-  showDest(left, showTrip(left, t.time * left / t.total));
+  showTrip(left, t.time * left / t.total);
   $('#elev').hidden = !t.alt;
   if (t.alt) { // the profile's samples are evenly spaced along the route
     const f = Math.min(1, at.along / t.total) * (t.alt.length - 1), k = Math.floor(f);
     $('#elev b').textContent = Math.round(t.alt[k] + ((t.alt[k + 1] ?? t.alt[k]) - t.alt[k]) * (f - k));
   }
+  // a long trip in the mountains on a small phone overflows the row: the altitude gets terse, then gives way
+  const row = $('#towns'), over = () => row.scrollWidth > row.clientWidth;
+  row.classList.remove('tight', 'tighter');
+  if (over()) row.classList.add('tight');
+  if (over()) row.classList.add('tighter');
 
   // Speed limit, with a little leeway for GPS error.
   const kmh = c.speed != null && c.speed >= 0 ? Math.round(c.speed * 3.6) : null;
@@ -727,7 +743,7 @@ function drive(c) {
   // ends when you stopped there, not when End is tapped.
   if (left < 100 || (!t.legEnds.length && distance(c, { latitude: dest.lat, longitude: dest.lon }) < 150)) {
     log.arrived = true;
-    if (!log.arrivedAt || (c.speed ?? 0) > 1) log.arrivedAt = Date.now();
+    if (!log.arrivedAt || (c.speed ?? 0) > 1) Object.assign(log, { arrivedAt: Date.now(), parked: [c.latitude, c.longitude] });
   }
 
   glideFix(c, at);
@@ -814,11 +830,9 @@ function glideFrame(now) {
   const near = turn && turn.routeOffsetInMeters - g.shown < Math.max(150, g.vel * 10);
   g.zoom += ((near ? Math.min(base + 1, 17.5) : base) - g.zoom) * k(near ? 1.2 : 2); // in a little quicker than out
   // grey behind the car, twice a second (plenty under the car); not while it glides to a new place, or the grey would run ahead
-  if (g.on && now - (g.drawn ?? 0) > 500 && Math.abs(g.dLat) + Math.abs(g.dLon) < 2e-5) { g.drawn = now; showDriven(g.shown); }
+  if (g.on && now - (g.drawn ?? 0) > 500 && Math.abs(g.shown - (g.drawnAt ?? -1)) > 1 && Math.abs(g.dLat) + Math.abs(g.dLon) < 2e-5) { g.drawn = now; g.drawnAt = g.shown; showDriven(g.shown); }
   for (const side of ['top', 'bottom']) g.padNow[side] += (g.pad[side] - g.padNow[side]) * k(.3); // the panels changing height: ease
   g.frame = now;
-  arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing - map.getBearing());
-  if (!arrow.getElement().isConnected) arrow.addTo(map);
   // jumpTo every frame also ends the locate button's own follow mode, which would pull the camera to the raw GPS
   // the camera eases onto the car when it starts following (Go, Re-centre) instead of jumping there
   if (following && !g.following) { // far away (Go from the route overview): jump there and let the zoom ease in instead
@@ -827,7 +841,15 @@ function glideFrame(now) {
   }
   g.following = following;
   g.cLat = (g.cLat ?? 0) * cfade; g.cLon = (g.cLon ?? 0) * cfade;
-  if (following && !touching) map.jumpTo({ center: [g.lon + g.cLon, g.lat + g.cLat], bearing: g.camBearing, pitch: 50, zoom: g.zoom, padding: { ...g.padNow } });
+  // Battery: stopped at lights or parked, nothing moves, so nothing is redrawn (the map only repaints when asked to)
+  const cam = [g.lon + g.cLon, g.lat + g.cLat, g.camBearing, g.zoom, g.padNow.top, g.padNow.bottom, g.bearing, map.getBearing(), following && !touching];
+  const still = g.cam && arrow.getElement().isConnected && cam.every((v, i) => Math.abs(v - g.cam[i]) < [1e-7, 1e-7, .02, .001, .5, .5, .02, .02, .5][i]);
+  if (!still) {
+    g.cam = cam;
+    arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing - map.getBearing());
+    if (!arrow.getElement().isConnected) arrow.addTo(map);
+  }
+  if (following && !touching && !still) map.jumpTo({ center: [g.lon + g.cLon, g.lat + g.cLat], bearing: g.camBearing, pitch: 50, zoom: g.zoom, padding: { ...g.padNow } });
   glideRaf = requestAnimationFrame(glideFrame);
 }
 
@@ -872,7 +894,7 @@ function endDrive(end = Date.now()) {
     endStage(log.arrived ? log.to : (here && nearestTown(here)) || 'End', end);
     done = { to: log.to, date: log.start, end, km: log.m / 1000, min: (end - log.start) / 60000, top: Math.round(log.top),
       counties: [...log.counties], fresh: [...log.fresh], stages: log.stages, arrived: log.arrived, eta: log.eta, altMax: log.altMax,
-      cost: tripCost(log.m) };
+      cost: tripCost(log.m), parked: log.parked ?? (here && [here.latitude, here.longitude]) };
     if (!sim) keep('trips', [done, ...load('trips')].slice(0, 100)); // pretend drives show the time card but aren't kept
   }
   if (rec) { saveRec(); clearInterval(recTimer); rec = null; }
@@ -936,7 +958,16 @@ function summary(t) {
     el('li', `${stages[0]?.from ?? 'Start'} to ${t.to}, ${day.replace(/ /g, ' ')}`, 'sub'), // keep the date on one line
     card,
     (foot || counties) && el('li', [foot, counties].filter(Boolean).join('\n'), 'foot'),
+    t.parked && listItem([icon('car', 'lead'), 'Where you parked'], 'Shows the spot on the map', () => showParked(t.parked)),
   ].filter(Boolean), 'paper');
+}
+let parkedPin = null;
+function showParked([lat, lon]) {
+  $('#sheet').close();
+  parkedPin?.remove();
+  parkedPin = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'parked', textContent: 'P', title: 'Where you parked' }) })
+    .setLngLat([lon, lat]).addTo(map);
+  map.flyTo({ center: [lon, lat], zoom: 17 });
 }
 
 // Romania's counties, the ones you've been to filled in.
@@ -1150,10 +1181,23 @@ function restore() {
   };
   pick.click();
 }
+// The road vignette: the day it runs out, for a reminder when you set off (Go) in its last 3 days or after.
+const rovDay = () => new Date(+localStorage.rovinieta).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+const rovText = () => (!localStorage.rovinieta ? 'Add the day it runs out, for a reminder' : `${+localStorage.rovinieta < Date.now() ? 'Ran out' : 'Valid until'} ${rovDay()}`);
+function setRov() {
+  const v = prompt('Rovinietă valid until (day.month.year), empty to remove:', localStorage.rovinieta ? new Date(+localStorage.rovinieta).toLocaleDateString('ro-RO') : '');
+  if (v == null) return;
+  const m = /^\s*(\d{1,2})\D(\d{1,2})\D(\d{4})\s*$/.exec(v);
+  if (m) localStorage.rovinieta = new Date(+m[3], m[2] - 1, +m[1], 23, 59, 59).getTime(); // valid to the end of that day
+  else if (!v.trim()) delete localStorage.rovinieta;
+  else return toast('Write the date like 31.12.2027');
+  $('#menu').onclick();
+}
 const backupText = () => (localStorage.backupAt ? `Last one ${new Date(+localStorage.backupAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : 'Saves trips and settings to a file');
 $('#menu').onclick = () => (loadRec(), sheet('Drum', [
   listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),
   listItem([icon('car', 'lead'), 'Car'], carText(), setCar),
+  listItem([icon('key', 'lead'), 'Rovinietă'], rovText(), setRov),
   listItem([icon('rec', 'lead'), 'Record my drives'], localStorage.rec ? 'On: the next drives are recorded' : 'Off', () => {
     if (localStorage.rec) delete localStorage.rec; else localStorage.rec = '1';
     $('#menu').onclick();
