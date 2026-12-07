@@ -805,7 +805,8 @@ function drive(c) {
   // The outside temperature where you are now (the forecast along the route), with the ice warning at 3° like a car's.
   const tp = t.temps ?? [], j = tp.findIndex(x => x[0] > at.along);
   const deg = !tp.length ? null : j < 1 ? tp.at(j)[1] : tp[j - 1][1] + (tp[j][1] - tp[j - 1][1]) * (at.along - tp[j - 1][0]) / (tp[j][0] - tp[j - 1][0]);
-  const temp = deg == null ? '' : `${Math.round(deg)}°`, ice = deg != null && deg <= 3;
+  // a real minus a hair apart: Barlow's short hyphen sits right on the digit
+  const temp = deg == null ? '' : `${Math.round(deg)}°`.replace('-', '− '), ice = deg != null && deg <= 3;
   if (temp + ice !== t.temp) {
     t.temp = temp + ice;
     $('#temp').classList.toggle('ice', ice);
