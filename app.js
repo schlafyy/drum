@@ -861,9 +861,6 @@ function glideFix(c, at) {
 function glideFrame(now) {
   const g = glide;
   if (!driving) { glide = null; glideRaf = 0; arrow.remove(); return; }
-  // Following you, the map moves at 30 frames a second: drawing it is nearly all the work while driving, and half as many
-  // frames is about 40% less (heat, battery). A finger on the map gets every frame. Debug can switch back to 60.
-  if (following && !touching && !localStorage.fps60 && now - g.frame < 1000 / 30 - 4) { glideRaf = requestAnimationFrame(glideFrame); return; }
   if (g.trip !== trip) { // a new route (fresh traffic every 5 min, a reroute): carry on from where the car is, same speed
     const at = locate(trip.points, trip.cum, { latitude: g.lat, longitude: g.lon }); // waiting for a fix froze it, then it lurched
     Object.assign(g, { trip, shown: at.along, fix: at.along, want: g.vel, speed: g.vel, t: now, on: at.offBy < 25, blend: true });
@@ -1369,10 +1366,6 @@ function showDebug() {
   sheet('Debug', [
     listItem([icon('recenter', 'lead'), sim ? 'Move me to the map centre' : 'Pretend I’m at the map centre'],
       'Real GPS is ignored until you go back to it', () => { simOn(map.getCenter()); $('#sheet').close(); toast('You’re at the map centre now'); }),
-    listItem([icon('sim', 'lead'), localStorage.fps60 ? 'Map at 60 frames a second' : 'Map at 30 frames a second'], 'Tap to compare: 30 saves battery, 60 is smoother', () => {
-      if (localStorage.fps60) delete localStorage.fps60; else localStorage.fps60 = '1';
-      showDebug();
-    }),
     ...(sim ? [
       listItem([icon('car', 'lead'), `Drive at ${sim.speedUp}× speed`], 'Pick a route and tap Go: it drives itself at the speed limit. Tap to change', () => { sim.speedUp = { 1: 4, 4: 16, 16: 1 }[sim.speedUp]; clearInterval(sim.timer); sim.timer = setInterval(simTick, 1000 / sim.speedUp); showDebug(); }),
       listItem([icon('clock', 'lead'), sim.paused ? 'Resume driving' : 'Pause driving'], 'Stands still, as at traffic lights', () => { sim.paused = !sim.paused; showDebug(); }),
