@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1A2433">
 <title>Drum</title>
 <!-- Allow-list: code only from this app; data only to the services it uses -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.tomtom.com https://api.open-meteo.com https://monitorulpreturilor.info https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.tomtom.com https://api.open-meteo.com https://monitorulpreturilor.info https://tiles.openfreemap.org https://www.politiadefrontiera.ro; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css"><!-- MapLibre GL 5.24.1 and the font, kept here: no outside code, and no outage if a CDN is down -->
@@ -89,7 +89,7 @@
   #clear { background: none !important; border-color: var(--alarm) !important; color: var(--alarm); }
   #centre { display: flex; align-items: center; justify-content: center; }
   body:not(.free) #btns #centre, body:not(.sim) #btns #debug { display: none; } /* driving-only buttons */
-  body.driving #top, body.driving #go, body.driving #save, body.driving #offline, body.driving #choices,
+  body.driving #top, body.driving #go, body.driving #save, body.driving #offline, body.driving #arrive, body.driving #choices,
   body.driving #gauges, body.driving #info, body:not(.driving) #cluster, body:not(.driving) #towns { display: none; }
 
   /* roadbook: this turn, docked to the top edge */
@@ -164,6 +164,7 @@
   .ro { display: block; width: 100%; height: auto; margin-bottom: 6px; }
   .ro path { fill: var(--well); stroke: var(--bezel); stroke-width: 1; }
   .ro path.on { fill: #FFB02080; stroke: var(--amber); }
+  .ro path.road { fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linejoin: round; }
 
   /* time card: laid out like a rally time card (ruled stages, rubber stamp), in the cluster's colours */
   #sheet.paper { padding: 0; }
@@ -257,6 +258,8 @@
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M8 7.5l4-4 4 4M6 11.5H5v9h14v-9h-1"/></symbol>
   <symbol id="i-sim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l5.5-3.5z"/></symbol>
   <symbol id="i-nogps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M4.5 4.5l15 15"/></symbol>
+  <symbol id="i-train" viewBox="0 0 24 24"><path d="M8 3.5h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM6 10h12M9 13.5h.01M15 13.5h.01M9 16.5l-2.5 4M15 16.5l2.5 4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M2.5 18.5h19M7 18.5a5 5 0 0 1 10 0M12 7v3M5 11.5l2 1.5M19 11.5l-2 1.5"/></symbol>
   <symbol id="i-closed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/></symbol>
 </svg>
 <div id="map"></div>
@@ -282,6 +285,9 @@
         <button id="linc" class="lamp" aria-label="Traffic ahead"><svg class="i" aria-hidden="true"><use href="#i-car"/></svg><span></span></button>
         <button id="lcam" class="lamp" aria-label="Speed camera ahead"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg><span></span></button>
         <button id="lwx" class="lamp" aria-label="Weather ahead"><svg class="i" aria-hidden="true"><use href="#i-rain"/></svg><span></span></button>
+        <button id="lrail" class="lamp" aria-label="Railway crossing ahead"><svg class="i" aria-hidden="true"><use href="#i-train"/></svg><span></span></button>
+        <button id="lsun" class="lamp" aria-label="Low sun ahead"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span></span></button>
+        <button id="llpg" class="lamp" aria-label="Last LPG for a long way"><svg class="i" aria-hidden="true"><use href="#i-fuel"/></svg><span></span></button>
         <span id="lbreak" class="lamp" title="Time for a break"><svg class="i" aria-hidden="true"><use href="#i-coffee"/></svg><span></span></span>
       </div>
     </div>
@@ -304,6 +310,7 @@
   <button id="save" class="icon" aria-label="Save this place"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
   <button id="fuel" class="icon" aria-label="Find fuel"><svg class="i" aria-hidden="true"><use href="#i-fuel"/></svg></button>
   <button id="sights" class="icon" aria-label="Places to visit nearby"><svg class="i" aria-hidden="true"><use href="#i-castle"/></svg></button>
+  <button id="arrive" class="icon" aria-label="Arrive by a time"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></button>
   <button id="offline" class="icon" aria-label="Save the map for offline"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></button>
 </div>
 <div id="rb" class="panel" hidden>

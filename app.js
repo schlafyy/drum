@@ -2,7 +2,7 @@ import {
   routeFeatures, line, fmtDuration, fmtDistance, cumulative, locate, distance,
   incidentText, incidentIcon, incidentSevere, closedPasses, tollsOn, tilesAlong, gaugeTime,
   sampleAlong, countyAt, odoDigits, breakClock, BREAK_AFTER, tulip, incidentFacts, searchCentres, fuelAhead, townsOn, pickCategories, hoursText,
-  laneSvg, weatherEvents, wxKind, camerasAlong, sunUp, pointAt, bearing, limitAt, nightStyle,
+  laneSvg, weatherEvents, wxKind, alongRoute, lastLpg, sunUp, lowSun, borderWaits, bordersOn, pointAt, bearing, limitAt, nightStyle,
 } from './route.js';
 
 const LANG = 'en-GB'; // TomTom also supports 'ro-RO'
@@ -17,10 +17,11 @@ const logError = msg => keep('errors', [[Date.now(), String(msg).slice(0, 300)],
 addEventListener('error', e => logError(`${e.message} (${e.filename?.split('/').pop()}:${e.lineno})`));
 addEventListener('unhandledrejection', e => logError(e.reason?.stack ?? e.reason));
 const seenCounties = () => load('counties', {}); // county -> first visit time
-let TOWNS = [], COUNTIES = [], CAMERAS = [];
+let TOWNS = [], COUNTIES = [], CAMERAS = [], RAILS = [];
 fetch('data/towns.json').then(r => r.json()).then(t => (TOWNS = t)).catch(() => {});
 fetch('data/counties.json').then(r => r.json()).then(c => (COUNTIES = c)).catch(() => {});
 fetch('data/cameras.json').then(r => r.json()).then(c => (CAMERAS = c)).catch(() => {});
+fetch('data/crossings.json').then(r => r.json()).then(c => (RAILS = c)).catch(() => {}); // [lat, lon, 0 no barrier or lights, 1 lights only, 2 barrier, null not known]
 // An icon from the sprite in index.html.
 function icon(name, cls = '') {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
@@ -40,7 +41,7 @@ const loadStyle = () => map.setStyle(STYLE, { diff: false, transformStyle: (_, n
 const map = new maplibregl.Map({ container: 'map', style: { version: 8, sources: {}, layers: [] }, // the real style follows: loadStyle()
   center: [25, 45.9], zoom: 6, pixelRatio: Math.min(devicePixelRatio, 2), // 3x screens: half the drawing work, looks the same
   attributionControl: { compact: true,
-  customAttribution: 'Towns: GeoNames (CC BY). Counties: geoBoundaries (CC BY). Altitude and weather: Open-Meteo. Speed cameras: OpenStreetMap contributors' } }); // Romania
+  customAttribution: 'Towns: GeoNames (CC BY). Counties: geoBoundaries (CC BY). Altitude and weather: Open-Meteo. Speed cameras and railway crossings: OpenStreetMap contributors. Border waits: Poliția de Frontieră' } }); // Romania
 loadStyle();
 function checkNight() {
   const now = here ? !sunUp(Date.now(), here.latitude, here.longitude) : dark.matches;
@@ -71,6 +72,7 @@ map.on('style.load', () => { // first load and after every day/night switch
   map.addSource('route', { type: 'geojson', data: routeData });
   map.addSource('towns', { type: 'geojson', data: townData });
   map.addSource('driven', { type: 'geojson', data: drivenData });
+  map.addSource('mine', { type: 'geojson', data: mineData });
   const round = { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'z'] };
   // the route goes over every road, bridge and building but under street names and road numbers (the map's last labels)
   const all = map.getStyle().layers, labels = all[all.findLastIndex(l => l.type !== 'symbol') + 1]?.id;
@@ -79,6 +81,8 @@ map.on('style.load', () => { // first load and after every day/night switch
   map.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': lineWidth(0) } }, labels);
   map.addLayer({ id: 'driven', type: 'line', source: 'driven', layout: round,
     paint: { 'line-color': '#7D8AA3', 'line-width': lineWidth(0) } }, labels);
+  map.addLayer({ id: 'mine-edge', type: 'line', source: 'mine', layout: round, paint: { 'line-color': '#0A2259', 'line-width': lineWidth(1) } }, labels);
+  map.addLayer({ id: 'mine', type: 'line', source: 'mine', layout: round, paint: { 'line-color': '#FFB020', 'line-width': lineWidth(-2) } }, labels); // your roads
   // the towns the chosen route goes through, marked on the map (drawn on top, so they win over the map's own labels)
   map.addLayer({ id: 'towns-dot', type: 'circle', source: 'towns',
     paint: { 'circle-radius': 5, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#0A2259', 'circle-stroke-width': 2.5 } });
@@ -132,6 +136,8 @@ function onFix(p) {
     if (log.last) log.m += distance(log.last, c);
     log.last = { latitude: c.latitude, longitude: c.longitude }; // plain copy: the log is saved as JSON
     log.top = Math.max(log.top, (c.speed ?? 0) * 3.6);
+    const p = log.path?.at(-1); // your roads: a point every 150 m or so, about 11 m precise
+    if (log.path && (!p || distance({ latitude: p[0], longitude: p[1] }, c) > 150)) log.path.push([+c.latitude.toFixed(4), +c.longitude.toFixed(4)]);
   }
   if (log) {
     const before = log.since, stoppedAt = log.stillSince;
@@ -295,6 +301,7 @@ async function go(p) {
   q.blur();
   dest = p;
   stops = [];
+  arriveBy = null;
   keep('recent', [p, ...load('recent').filter(r => r.name !== p.name)].slice(0, 8));
   await start();
 }
@@ -321,13 +328,13 @@ async function start() {
 const currentPosition = () => new Promise((ok, fail) =>
   navigator.geolocation.getCurrentPosition(p => ok(p.coords), () => fail(new Error('No GPS position yet')), { enableHighAccuracy: true, timeout: 15000 }));
 
+const routeLocs = from => [[from.latitude, from.longitude], ...[...stops, dest].map(p => [p.lat, p.lon])].join(':');
 // A fresh route from where we are, through the stops, to the destination.
 async function plan(fit) {
   const from = here || await currentPosition();
   // the direction we're driving, so a re-route doesn't start with a U-turn
   const heading = from.speed > 2 && Number.isFinite(from.heading) ? `&vehicleHeading=${Math.round(from.heading)}` : '';
-  const locs = [[from.latitude, from.longitude], ...[...stops, dest].map(p => [p.lat, p.lon])].join(':');
-  const data = await api(`routing/1/calculateRoute/${locs}/json?${ROUTE_PARAMS}${heading}${fit ? '&maxAlternatives=2' : ''}`);
+  const data = await api(`routing/1/calculateRoute/${routeLocs(from)}/json?${ROUTE_PARAMS}${heading}${fit ? '&maxAlternatives=2' : ''}`);
   if (!dest) return; // ended while waiting
   rec?.routes.push([Date.now(), 'plan', data]);
   choices = data.routes;
@@ -359,6 +366,7 @@ async function refresh() {
 // Worth a marker and a lamp: anything but small jams.
 const notable = x => x.simpleCategory !== 'JAM' || x.magnitudeOfDelay >= 2;
 
+const showWarn = () => $('#warn').replaceChildren(...trip.passes.flatMap((p, k) => [k ? '\n' : '', icon('alert'), `${p.name}: ${p.note}`]));
 let chosen = 0;
 function pick(n, fit) {
   chosen = n;
@@ -373,7 +381,8 @@ function pick(n, fit) {
     lanes: sections.filter(x => x.sectionType === 'LANES'),
     urban: sections.filter(x => x.sectionType === 'URBAN'),
     motorway: sections.filter(x => x.sectionType === 'MOTORWAY'),
-    cameras: [], weather: [], arrivalWx: null,
+    cameras: [], weather: [], arrivalWx: null, rails: alongRoute(points, cumulative(points), RAILS, 20),
+    lpg: lpgOnRoute && alongRoute(points, cumulative(points), lpgOnRoute, 2000),
     legEnds: r.legs.slice(0, -1).map(l => (legEnd += l.summary.lengthInMeters)), // where each stop is
     passes: [...closedPasses(points, new Date()), ...tollsOn(points)],
     alt: null,
@@ -404,13 +413,16 @@ function pick(n, fit) {
     return new maplibregl.Marker({ element: el }).setLngLat([p.longitude, p.latitude]).addTo(map);
   });
 
-  trip.cameras = camerasAlong(points, trip.cum, CAMERAS);
+  trip.cameras = alongRoute(points, trip.cum, CAMERAS);
+  if (!driving) trip.sun = lowSun(points, trip.cum, 0, trip.total, Date.now(), trip.total / (trip.time * pace()));
+  showMine(false);
   showTrip(trip.total, trip.time);
   drawAlt();
   elevation(trip);
   weather(trip);
+  borders(trip);
   lpgPrice().then(() => !driving && trip && showTrip(trip.total, trip.time)).catch(() => {});
-  $('#warn').replaceChildren(...trip.passes.flatMap((p, k) => [k ? '\n' : '', icon('alert'), `${p.name}: ${p.note}`]));
+  showWarn();
   $('#choices').replaceChildren(...(choices.length > 1 ? choices.map((c, k) => {
     const b = document.createElement('button');
     const time = document.createElement('b'), km = document.createElement('small');
@@ -458,6 +470,7 @@ function pace() {
     .map(t => (t.end - t.date) / (t.eta - t.date)).sort((a, b) => a - b);
   return r.length < 5 ? 1 : Math.min(1.15, Math.max(.85, r[r.length >> 1]));
 }
+const hhmm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 function showTrip(metres, seconds) {
   seconds *= pace();
   const arrive = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -472,6 +485,9 @@ function showTrip(metres, seconds) {
     tripCost(metres) && [`≈ ${tripCost(metres)} lei on LPG`],
     trip.arrivalWx && [trip.arrivalWx],
     trip.weather[0] && [wxText(trip.weather[0]), 'late'],
+    trip.sun && [`Low sun in your eyes around ${hhmm(trip.sun.time)}`, 'late'],
+    arriveBy && (arriveBy.leave > Date.now() ? [`Leave at ${hhmm(arriveBy.leave)} to be there by ${hhmm(arriveBy.at)}`]
+      : [`Leave now: about ${fmtDuration((Date.now() - arriveBy.leave) / 1000)} late for ${hhmm(arriveBy.at)}`, 'late']),
   ].filter(Boolean);
   $('#info').replaceChildren(...facts.map(([text, cls]) => {
     const span = document.createElement('span');
@@ -514,6 +530,35 @@ async function weather(t) {
     t.arrivalWx = `${dest.name.split(',')[0]} ${Math.round(end.temp)}°${wxKind(end.code, end.vis) ? `, ${WX[wxKind(end.code, end.vis)].toLowerCase()}` : ''}`;
     if (!driving) showTrip(t.total, t.time);
   } catch {}
+}
+
+// Border crossings on the route with their waiting time now, when the route leaves Romania (fetched at most every 4 min).
+let borderList = null;
+async function borders(t) {
+  if (!sampleAlong(t.points, t.cum, 60).some(p => !countyAt(COUNTIES, p.longitude, p.latitude))) return;
+  try {
+    if (!borderList || Date.now() - borderList.t > 240000) {
+      const res = await fetch('https://www.politiadefrontiera.ro/ro/traficonline/', { signal: AbortSignal.timeout(15000) });
+      borderList = { t: Date.now(), list: borderWaits(await res.text()) };
+    }
+  } catch { return; }
+  if (trip !== t) return;
+  t.passes.push(...bordersOn(t.points, borderList.list).map(b => ({ name: `${b.name} border`, note: `${b.wait} wait now (Border Police)` })));
+  showWarn();
+}
+
+// LPG stations along the whole route, looked up once a drive (at Go) when your car runs on LPG, for the "last LPG" lamp.
+// The price monitor searches 5 km around a point, so it asks every 9 km, 6 at a time.
+let lpgOnRoute = null; // [[lat, lon, brand]]
+async function findLpg(t) {
+  if (!car().lpg || t.total < 60000) return;
+  const centres = searchCentres(t.points, t.cum, 0, Infinity), found = new Map();
+  try {
+    for (let k = 0; k < centres.length; k += 6)
+      (await Promise.all(centres.slice(k, k + 6).map(c => gasAround(c, LPG)))).flat().forEach(s => found.set(s.id, [s.lat, s.lon, s.brand]));
+  } catch { return; } // a missing stretch would look like a gap without LPG
+  lpgOnRoute = [...found.values()];
+  if (trip) trip.lpg = alongRoute(trip.points, trip.cum, lpgOnRoute, 2000);
 }
 
 // Trip cost on LPG: your car's use (Menu, Car) times today's LPG price around you.
@@ -625,7 +670,9 @@ function startDrive(old) {
   $('#odo').replaceChildren();
   setOdo($('#odo'), log.m);
   if (here) visitCounty(here);
+  log.path ??= [];
   if (choices.length > 1) { choices = [choices[chosen]]; pick(0, false); } // drop the grey alternatives
+  findLpg(trip);
   if (Date.now() - trip.at > 120000) refresh().catch(() => {}); // route was planned a while ago: fresh traffic
   if (here) drive(here);
   saveDrive();
@@ -688,7 +735,7 @@ function drive(c) {
   $('#lbreak').classList.toggle('on', driven > BREAK_AFTER);
   lampText($('#lbreak'), 'Driving', `${Math.floor(driven / 3600e3)}:${String(Math.floor(driven / 60e3) % 60).padStart(2, '0')}`); // without a break
 
-  const cam = t.cameras.map(x => ({ ...x, d: x.at - at.along })).find(x => x.d > -30 && x.d < 1500);
+  const cam = t.cameras.map(x => ({ ...x, d: x.at - at.along, limit: x.v })).find(x => x.d > -30 && x.d < 1500);
   const lcam = $('#lcam');
   lcam.classList.toggle('on', !!cam);
   lampText(lcam, 'Camera', cam ? (cam.d > 30 ? fmtDistance(cam.d) : 'here') : '');
@@ -704,6 +751,30 @@ function drive(c) {
     $('#camlimit').textContent = camLimit ?? '';
     camAlert.classList.toggle('over', kmh != null && camLimit != null && kmh > camLimit + 5); // same leeway as the dial
   }
+
+  // Railway crossing in the next 800 m (most have no barrier; OpenStreetMap knows which for only some).
+  const rail = t.rails.find(x => x.at - at.along > -20 && x.at - at.along < 800), lrail = $('#lrail');
+  lrail.classList.toggle('on', !!rail);
+  lampText(lrail, 'Rail', rail ? (rail.at - at.along > 30 ? fmtDistance(rail.at - at.along) : 'here') : '');
+  lrail.dataset.d = rail ? rail.at - at.along : 0;
+  lrail.title = rail ? ['Railway crossing, no barrier or lights', 'Railway crossing, lights but no barrier', 'Railway crossing with a barrier'][rail.v] ?? 'Railway crossing' : '';
+  lrail.onclick = rail ? () => toast(lrail.title) : null;
+
+  // Low sun ahead in the next 10 km (worked out every 30 s for the next 30 km, at the trip's average speed).
+  if (!(Date.now() - (t.sunAt ?? 0) < 30000)) Object.assign(t, { sunAt: Date.now(),
+    sun: lowSun(t.points, t.cum, at.along, at.along + 30000, Date.now(), Math.max(8, t.total / (t.time * pace()))) });
+  const sun = t.sun && t.sun.at - at.along < 10000 ? t.sun : null, lsun = $('#lsun');
+  lsun.classList.toggle('on', !!sun);
+  lampText(lsun, 'Low sun', sun ? (sun.at - at.along > 30 ? fmtDistance(sun.at - at.along) : 'now') : '');
+  lsun.dataset.d = sun ? sun.at - at.along : 0;
+  lsun.onclick = sun ? () => toast('The road heads into a low sun: sun visor down') : null;
+
+  const last = lastLpg(t.lpg ?? [], at.along, t.total), llpg = $('#llpg');
+  llpg.classList.toggle('on', !!last);
+  lampText(llpg, 'Last LPG', last ? (last.at - at.along > 30 ? fmtDistance(last.at - at.along) : 'here') : '');
+  llpg.dataset.d = last ? last.at - at.along : 0;
+  llpg.title = last ? `Last LPG for ${Math.round(last.gap / 1000)} km: ${last.v}` : '';
+  llpg.onclick = last ? () => toast(llpg.title) : null;
 
   const wx = t.weather.find(w => w.at > at.along - 2000 && w.eta - Date.now() < 30 * 60e3); // within ~30 min of driving
   const lwx = $('#lwx');
@@ -896,7 +967,9 @@ function endDrive(end = Date.now()) {
       counties: [...log.counties], fresh: [...log.fresh], stages: log.stages, arrived: log.arrived, eta: log.eta, altMax: log.altMax,
       cost: tripCost(log.m), parked: log.parked ?? (here && [here.latitude, here.longitude]) };
     if (!sim) keep('trips', [done, ...load('trips')].slice(0, 100)); // pretend drives show the time card but aren't kept
+    if (!sim && log.path?.length > 1) try { keep('roads', [...load('roads'), log.path]); } catch { logError('Your roads: phone storage full'); }
   }
+  lpgOnRoute = arriveBy = null;
   if (rec) { saveRec(); clearInterval(recTimer); rec = null; }
   log = dest = trip = null;
   stops = [];
@@ -961,6 +1034,17 @@ function summary(t) {
     t.parked && listItem([icon('car', 'lead'), 'Where you parked'], 'Shows the spot on the map', () => showParked(t.parked)),
   ].filter(Boolean), 'paper');
 }
+// Your roads: every drive's path (kept since Dec 2026), drawn on the map until the next route.
+let mineData = routeFeatures([]);
+function showMine(on) {
+  if (!on && !mineData.features.length) return;
+  const roads = on ? load('roads') : [];
+  mineData = { type: 'FeatureCollection', features: roads.map(r => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.map(([la, lo]) => [lo, la]) } })) };
+  map.getSource('mine')?.setData(mineData);
+  if (!roads.length) return;
+  const all = roads.flat();
+  map.fitBounds([[Math.min(...all.map(p => p[1])), Math.min(...all.map(p => p[0]))], [Math.max(...all.map(p => p[1])), Math.max(...all.map(p => p[0]))]], { padding: 60, maxZoom: 15 });
+}
 let parkedPin = null;
 function showParked([lat, lon]) {
   $('#sheet').close();
@@ -971,7 +1055,7 @@ function showParked([lat, lon]) {
 }
 
 // Romania's counties, the ones you've been to filled in.
-function countyMap(seen) {
+function countyMap(seen, roads = []) {
   const x = lon => ((lon - 20.2) * 69.6).toFixed(0), y = lat => ((48.3 - lat) * 100).toFixed(0);
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 670 470');
@@ -984,10 +1068,36 @@ function countyMap(seen) {
     if (seen.includes(c.name)) p.setAttribute('class', 'on');
     svg.append(p);
   }
+  for (const r of roads) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', `M${r.map(([la, lo]) => `${x(lo)},${y(la)}`).join('L')}`);
+    p.setAttribute('class', 'road');
+    svg.append(p);
+  }
   return svg;
 }
 
 // --- Card buttons ---
+// Arrive by a time: TomTom says when to leave for it, with the traffic it expects then, and your own pace on top.
+let arriveBy = null; // { at, leave } in ms
+$('#arrive').onclick = async () => {
+  const m = prompt('Arrive by what time? (for example 18:30)', '')?.trim().match(/^(\d{1,2})[:.](\d{2})$/);
+  if (!m || +m[1] > 23 || +m[2] > 59) return;
+  const at = new Date();
+  at.setHours(+m[1], +m[2], 0, 0);
+  if (at < Date.now()) at.setDate(at.getDate() + 1); // already past today: tomorrow
+  const t = trip, pad = n => String(n).padStart(2, '0');
+  let seconds = t.time;
+  try { // local time with no offset: TomTom takes it in the destination's time zone, Romania's
+    const data = await api(`routing/1/calculateRoute/${routeLocs(here || await currentPosition())}/json?traffic=true&routeRepresentation=summaryOnly&arriveAt=${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}:00`);
+    seconds = data.routes[0].summary.travelTimeInSeconds;
+  } catch {} // no answer: today's traffic instead
+  if (trip !== t) return;
+  arriveBy = { at: +at, leave: +at - seconds * pace() * 1000 };
+  showTrip(t.total, t.time);
+  toast(arriveBy.leave > Date.now() ? `Leave at ${hhmm(arriveBy.leave)}` : 'Leave now, you’ll be a little late');
+};
+
 $('#save').onclick = () => {
   const name = prompt('Save this place as (e.g. Home):', dest.name)?.trim();
   if (!name) return;
@@ -1113,8 +1223,10 @@ function showTrips() {
   const trips = load('trips'), seen = Object.keys(seenCounties());
   const head = document.createElement('li');
   head.className = 'plain';
-  head.append(countyMap(seen), `${seen.length} of 42 counties, ${Math.round(trips.reduce((s, t) => s + t.km, 0))} km driven with Drum`);
-  sheet('Trips', [head, ...(trips.length ? trips.map(t => listItem(t.to, [
+  head.append(countyMap(seen, load('roads')), `${seen.length} of 42 counties, ${Math.round(trips.reduce((s, t) => s + t.km, 0))} km driven with Drum`);
+  const roads = load('roads').length && listItem([icon('recenter', 'lead'), mineData.features.length ? 'Hide your roads' : 'Your roads on the map'],
+    'Every road you’ve driven with the app, in amber', () => { $('#sheet').close(); showMine(!mineData.features.length); });
+  sheet('Trips', [head, ...(roads ? [roads] : []), ...(trips.length ? trips.map(t => listItem(t.to, [
     new Date(t.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
     `${t.km.toFixed(1)} km`, fmtDuration(t.min * 60), `${Math.round(t.km / (t.min / 60))} km/h average`,
   ].join(', '), t.stages && (() => summary(t)))) : [listItem('No trips yet', 'A trip is saved when you tap End after driving')])]);

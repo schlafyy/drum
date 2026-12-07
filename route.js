@@ -86,6 +86,25 @@ export const TOLLS = [
 ];
 export const tollsOn = points => TOLLS.filter(p => over(points, p.at));
 
+// The last LPG station before 60 km or more of route without one (to the next station, or to the end), from 10 km
+// before it. `stations`: [{ at, v }] in order along the route.
+export function lastLpg(stations, along, total) {
+  const ahead = stations.filter(s => s.at > along - 100);
+  for (const [k, s] of ahead.entries()) {
+    const gap = (ahead[k + 1]?.at ?? total) - s.at;
+    if (gap >= 60000) return s.at - along < 10000 ? { ...s, gap } : null;
+  }
+  return null;
+}
+
+// Waiting times at the border crossings with checks (Serbia, Moldova, Ukraine), from the marker list in the Border
+// Police's live page (politiadefrontiera.ro/ro/traficonline). shortcut: reads its page script; if it changes, none are found.
+export const borderWaits = html => [...html.matchAll(/"title": '([^']*)',\s*"lat": '([\d.]+)',\s*"lng": '([\d.]+)',\s*"description": '(.*?)',\s*"marker_color"/gs)]
+  .map(([, name, lat, lon, d]) => ({ name, at: [+lat, +lon],
+    wait: /suspendat/i.test(d) ? 'traffic stopped for now' : d.match(/a[șş]teptare ([^<]*?)\.?</)?.[1].replace(/\s*ore?|\s*oră/g, ' h') }))
+  .filter(b => b.wait);
+export const bordersOn = (points, list) => list.filter(b => over(points, b.at));
+
 // Map tiles covering the route (plus `pad` tiles either side) at the given zoom levels, as "z/x/y".
 export function tilesAlong(points, zooms, pad = 1) {
   const keys = new Set();
@@ -229,26 +248,48 @@ export function weatherEvents(samples) {
 }
 
 // Speed cameras on the route: [{ at, limit }] with `at` = metres along the route. `cams` is [[lat, lon, limit], ...].
-export function camerasAlong(points, cum, cams, near = 40) {
+// Things on the route (speed cameras, railway crossings, LPG stations): [lat, lon, value] within `near` m of the line,
+// as { at: metres along, v: value }, in order.
+export function alongRoute(points, cum, cams, near = 40) {
   if (points.length < 2) return [];
   const lats = points.map(p => p.latitude), lons = points.map(p => p.longitude), pad = 0.01;
   const [s, n, w, e] = [Math.min(...lats) - pad, Math.max(...lats) + pad, Math.min(...lons) - pad, Math.max(...lons) + pad];
   return cams.filter(([lat, lon]) => lat > s && lat < n && lon > w && lon < e)
-    .map(([lat, lon, limit]) => ({ ...locate(points, cum, { latitude: lat, longitude: lon }), limit }))
+    .map(([lat, lon, v]) => ({ ...locate(points, cum, { latitude: lat, longitude: lon }), v }))
     .filter(c => c.offBy < near)
-    .map(({ along, limit }) => ({ at: along, limit }))
+    .map(({ along, v }) => ({ at: along, v }))
     .sort((a, b) => a.at - b.at);
 }
 
-// Is the sun up (above the horizon, refraction included) at this time and place? For the day/night map.
-export function sunUp(date, lat, lon) {
+// The sun's height above the horizon and its compass direction, in degrees, at this time and place.
+export function sunAt(date, lat, lon) {
   const rad = Math.PI / 180, d = date / 864e5 - 10957.5; // days since 2000-01-01 12:00 UTC
   const g = (357.529 + 0.98560028 * d) * rad, q = 280.459 + 0.98564736 * d;
   const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, ob = (23.439 - 0.00000036 * d) * rad;
   const ra = Math.atan2(Math.cos(ob) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(ob) * Math.sin(L));
   const gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24;
-  const ha = (gmst * 15 + lon) * rad - ra;
-  return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) > -0.833 * rad;
+  const ha = (gmst * 15 + lon) * rad - ra, f = lat * rad;
+  return {
+    el: Math.asin(Math.sin(f) * Math.sin(dec) + Math.cos(f) * Math.cos(dec) * Math.cos(ha)) / rad,
+    az: (Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(f) - Math.tan(dec) * Math.cos(f)) / rad + 540) % 360,
+  };
+}
+// Is the sun up (above the horizon, refraction included)? For the day/night map.
+export const sunUp = (date, lat, lon) => sunAt(date, lat, lon).el > -0.833;
+
+// Driving into a low sun: the first place between `from` and `upto` m along the route where, for at least 1 km, the road
+// heads within 25° of a sun that is up but under 15°. You're at `from` at time t0 and drive on at `mps` m/s.
+// shortcut: hills, buildings and clouds that hide the sun aren't known, so it can warn of a sun you won't see
+export function lowSun(points, cum, from, upto, t0, mps) {
+  let first = null;
+  for (let a = from; a <= Math.min(upto, cum.at(-1) - 100); a += 500) {
+    const p = pointAt(points, cum, a), time = t0 + (a - from) / mps * 1000, s = sunAt(time, p.latitude, p.longitude);
+    const off = Math.abs(((bearing(p, pointAt(points, cum, a + 100)) - s.az) % 360 + 540) % 360 - 180);
+    if (!(s.el > 0 && s.el < 15 && off < 25)) first = null;
+    else if (!first) first = { at: a, time };
+    else if (a - first.at >= 1000) return first;
+  }
+  return null;
 }
 
 // The spot `along` metres down the route and the road's compass heading there, for the debug simulator.

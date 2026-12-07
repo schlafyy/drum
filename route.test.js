@@ -138,7 +138,7 @@ test('fuel stations ahead that sell both fuels', () => {
   assert.deepEqual(got, ['near', 'far']);
 });
 
-import { laneSvg, wxKind, weatherEvents, camerasAlong, sunUp } from './route.js';
+import { laneSvg, wxKind, weatherEvents, alongRoute, lastLpg, sunUp, sunAt, lowSun, borderWaits, bordersOn } from './route.js';
 test('lane arrows', () => {
   const go = laneSvg({ directions: ['STRAIGHT', 'RIGHT'], follow: 'RIGHT' });
   assert.match(go, /class="lane go"/);
@@ -156,9 +156,9 @@ test('weather kinds and events along the route', () => {
 });
 test('speed cameras on the route', () => {
   const road = Array.from({ length: 11 }, (_, i) => ({ latitude: 46, longitude: 23 + i * 0.01 }));
-  const got = camerasAlong(road, cumulative(road), [[46.0001, 23.055, 50], [46.01, 23.03, 70], [47, 25, 90]]);
+  const got = alongRoute(road, cumulative(road), [[46.0001, 23.055, 50], [46.01, 23.03, 70], [47, 25, 90]]);
   assert.equal(got.length, 1);
-  assert.equal(got[0].limit, 50);
+  assert.equal(got[0].v, 50);
   assert.ok(Math.abs(got[0].at - 4270) < 100, String(got[0].at));
 });
 test('sun up or down in Cluj', () => {
@@ -259,4 +259,46 @@ test('toll bridges on the route: A2 over the Danube yes, Cluj no', () => {
   const a2 = [{ latitude: 44.336, longitude: 28.03 }, { latitude: 44.341, longitude: 28.012 }];
   assert.deepEqual(tollsOn(a2).map(b => b.name), ['Fetești–Cernavodă bridge (A2)']);
   assert.equal(tollsOn([{ latitude: 46.77, longitude: 23.6 }]).length, 0);
+});
+
+test('low sun in your eyes', () => {
+  const west = Array.from({ length: 41 }, (_, i) => ({ latitude: 46.77, longitude: 23.6 - i * 0.01 })); // 30 km west
+  const east = [...west].reverse(), cw = cumulative(west), ce = cumulative(east);
+  const evening = Date.UTC(2026, 11, 3, 13, 50); // 15:50 in Cluj, sun low in the south-west
+  const s = sunAt(evening, 46.77, 23.6);
+  assert.ok(s.el > 2 && s.el < 10 && s.az > 215 && s.az < 240, JSON.stringify(s));
+  assert.equal(sunAt(Date.UTC(2026, 5, 21, 10), 46.77, 23.6).el > 60, true); // June noon: high in the sky
+  assert.equal(lowSun(west, cw, 0, 30000, evening, 20), null); // due west: 30°+ off the sun
+  const sw = Array.from({ length: 41 }, (_, i) => ({ latitude: 46.77 - i * 0.006, longitude: 23.6 - i * 0.012 }));
+  const g = lowSun(sw, cumulative(sw), 0, 30000, evening, 20);
+  assert.equal(g?.at, 0);
+  assert.equal(lowSun(east, ce, 0, 30000, evening, 20), null); // sun behind you
+  assert.equal(lowSun(sw, cumulative(sw), 0, 30000, Date.UTC(2026, 11, 3, 10), 20), null); // midday: high enough
+});
+test('last LPG before a long stretch without', () => {
+  const st = [{ at: 5000, v: 'A' }, { at: 30000, v: 'B' }, { at: 100000, v: 'C' }];
+  assert.equal(lastLpg(st, 0, 150000), null);              // B is 30 km away
+  assert.deepEqual(lastLpg(st, 22000, 150000), { at: 30000, v: 'B', gap: 70000 });
+  assert.equal(lastLpg(st, 30050, 150000)?.v, 'B');        // just past it: still says so
+  assert.equal(lastLpg(st, 40000, 150000), null);          // C, then 50 km to the end: fine
+  assert.equal(lastLpg([], 0, 150000), null);
+});
+test('border waits from the Border Police page', () => {
+  const html = `var markers = [
+		{
+		"title": 'Albița',
+		"lat": '46.78513359',
+		"lng": '28.138904570000022',
+				"description": '<span class="iwrow"><strong>Albița</strong></span><span class="iwrow iws iw_green"><i class="fa fa-car"></i> Timp de așteptare 18 min.</span>',
+		"marker_color": 'green'
+	},	{
+		"title": 'Halmeu',
+		"lat": '47.99',
+		"lng": '23.0031',
+				"description": '<span><i class="fa fa-car"></i> Timp de așteptare 1 oră 30 min.</span>',
+		"marker_color": 'orange'
+	}];`;
+  const b = borderWaits(html);
+  assert.deepEqual(b.map(x => [x.name, x.wait]), [['Albița', '18 min'], ['Halmeu', '1 h 30 min']]);
+  assert.deepEqual(bordersOn([{ latitude: 46.786, longitude: 28.14 }], b).map(x => x.name), ['Albița']);
 });

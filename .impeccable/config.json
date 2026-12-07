@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-03T17:11:17.130Z",
+        "reason": "Claude's decision: the pulse is MapLibre's own GPS-position dot (vendor/maplibre-gl.css, .maplibregl-user-location-dot), tied to live location data; flagged only since the stylesheet became self-hosted"
+      }
+    ]
+  }
+}
