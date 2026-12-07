@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-05T02:25:29.221574+00:00",
-  "title": "Design System: Drum",
+  "title": "Design System: Milestone",
   "extensions": {
     "colorMeta": {
       "cluster": {
@@ -414,7 +414,7 @@
   ],
   "narrative": {
     "northStar": "The Night Cluster",
-    "overview": "Drum is a car's instrument cluster laid over the map. A binnacle is docked to the bottom edge of the screen, a rally roadbook to the top, and between them the map is the windscreen. Everything Drum draws is a dark, backlit instrument: a needle-style speed dial, a rolling odometer with a silver tenths wheel, tell-tale lamps that light up only when something needs you, and keys that press down like physical buttons.\n\nThe phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that moves unless a value changed. Panels stay dark day and night; only the map switches (OpenFreeMap \"liberty\" by day, \"fiord\" from sunset to sunrise where you are, worked out from your position; the iPhone's dark mode decides only until there is a position). The user found the near-black \"dark\" map too dark, so dark stays a blue-grey, never black.\n\nThe design was chosen by mixing three explored directions: the Odometer's colours and dashboard, the Roadbook's top card (this turn and the next, with tulip diagrams and \"at km\" odometer readings), and the Signpost's list of towns ahead.",
+    "overview": "Milestone is a car's instrument cluster laid over the map. A binnacle is docked to the bottom edge of the screen, a rally roadbook to the top, and between them the map is the windscreen. Everything Milestone draws is a dark, backlit instrument: a needle-style speed dial, a rolling odometer with a silver tenths wheel, tell-tale lamps that light up only when something needs you, and keys that press down like physical buttons.\n\nThe phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that moves unless a value changed. Panels stay dark day and night; only the map switches (OpenFreeMap \"liberty\" by day, \"fiord\" from sunset to sunrise where you are, worked out from your position; the iPhone's dark mode decides only until there is a position). The user found the near-black \"dark\" map too dark, so dark stays a blue-grey, never black.\n\nThe design was chosen by mixing three explored directions: the Odometer's colours and dashboard, the Roadbook's top card (this turn and the next, with tulip diagrams and \"at km\" odometer readings), and the Signpost's list of towns ahead.",
     "keyCharacteristics": [
       "A binnacle docked to the bottom edge, a roadbook docked to the top, the map between them.",
       "Amber means \"read this first\"; red means \"act now\"; road shields keep their real colours.",

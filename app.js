@@ -665,7 +665,7 @@ function startDrive(old) {
   log = old ? revive(old) : { start: Date.now(), m: 0, last: null, to: dest.name, top: 0, since: Date.now(), stillSince: null,
     eta: Date.now() + trip.time * 1000, counties: new Set(), fresh: new Set(), arrived: false,
     stages: [], stage: { from: (here && nearestTown(here)) || 'Start', m: 0, t: Date.now() } };
-  rec = localStorage.rec ? { app: 'Drum', started: Date.now(), dest, stops: [...stops], fixes: [], routes: choices.map(c => [Date.now(), 'chosen', { routes: [c] }]).slice(chosen, chosen + 1) } : null;
+  rec = localStorage.rec ? { app: 'Milestone', started: Date.now(), dest, stops: [...stops], fixes: [], routes: choices.map(c => [Date.now(), 'chosen', { routes: [c] }]).slice(chosen, chosen + 1) } : null;
   if (rec) recTimer = setInterval(saveRec, 60000);
   $('#odo').replaceChildren();
   setOdo($('#odo'), log.m);
@@ -1223,7 +1223,7 @@ function showTrips() {
   const trips = load('trips'), seen = Object.keys(seenCounties());
   const head = document.createElement('li');
   head.className = 'plain';
-  head.append(countyMap(seen, load('roads')), `${seen.length} of 42 counties, ${Math.round(trips.reduce((s, t) => s + t.km, 0))} km driven with Drum`);
+  head.append(countyMap(seen, load('roads')), `${seen.length} of 42 counties, ${Math.round(trips.reduce((s, t) => s + t.km, 0))} km driven with Milestone`);
   const roads = load('roads').length && listItem([icon('recenter', 'lead'), mineData.features.length ? 'Hide your roads' : 'Your roads on the map'],
     'Every road you’ve driven with the app, in amber', () => { $('#sheet').close(); showMine(!mineData.features.length); });
   sheet('Trips', [head, ...(roads ? [roads] : []), ...(trips.length ? trips.map(t => listItem(t.to, [
@@ -1260,7 +1260,7 @@ async function loadRec() {
   recFiles = c ? await Promise.all((await c.keys()).map(async k => {
     const t = +k.url.match(/drive-(\d+)/)?.[1] || Date.now();
     const at = new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
-    return new File([await (await c.match(k)).blob()], `drum-drive-${at}.json`, { type: 'application/json' });
+    return new File([await (await c.match(k)).blob()], `milestone-drive-${at}.json`, { type: 'application/json' });
   })) : [];
 }
 function sendRec() {
@@ -1277,7 +1277,7 @@ function shareFile(...files) {
 // Backup: Safari deletes a website's saved data after 7 days without a visit, so everything can go to a file and back.
 function backup() {
   const data = Object.fromEntries(Object.entries(localStorage).filter(([k]) => k !== 'active'));
-  const file = new File([JSON.stringify({ app: 'Drum', at: Date.now(), data })], `drum-backup-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+  const file = new File([JSON.stringify({ app: 'Milestone', at: Date.now(), data })], `milestone-backup-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
   shareFile(file).then(() => { localStorage.backupAt = Date.now(); toast('Backed up'); }, () => {});
 }
 function restore() {
@@ -1285,7 +1285,7 @@ function restore() {
   pick.onchange = async () => {
     let b = null;
     try { b = JSON.parse(await pick.files[0].text()); } catch {}
-    if (b?.app !== 'Drum' || !b.data || typeof b.data !== 'object') return toast('That file isn’t a Drum backup');
+    if (!['Milestone', 'Drum'].includes(b?.app) || !b.data || typeof b.data !== 'object') return toast('That file isn’t a Milestone backup'); // backups from before the rename say Drum
     if (!confirm(`Replace the trips and settings on this phone with the backup from ${new Date(b.at).toLocaleDateString()}?`)) return;
     localStorage.clear();
     for (const [k, v] of Object.entries(b.data)) if (typeof v === 'string') localStorage[k] = v;
@@ -1306,7 +1306,7 @@ function setRov() {
   $('#menu').onclick();
 }
 const backupText = () => (localStorage.backupAt ? `Last one ${new Date(+localStorage.backupAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : 'Saves trips and settings to a file');
-$('#menu').onclick = () => (loadRec(), sheet('Drum', [
+$('#menu').onclick = () => (loadRec(), sheet('Milestone', [
   listItem([icon('clock', 'lead'), 'Trips'], `${load('trips').length} saved`, showTrips),
   listItem([icon('car', 'lead'), 'Car'], carText(), setCar),
   listItem([icon('key', 'lead'), 'Rovinietă'], rovText(), setRov),

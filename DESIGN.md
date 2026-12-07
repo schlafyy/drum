@@ -1,5 +1,5 @@
 ---
-name: Drum
+name: Milestone
 description: A personal navigation app for driving in Romania, read at a glance from a phone in a car mount.
 colors:
   cluster: "#1A2433"
@@ -159,13 +159,13 @@ components:
     rounded: "{rounded.shield}"
 ---
 
-# Design System: Drum
+# Design System: Milestone
 
 ## Overview
 
 **Creative North Star: "The Night Cluster"**
 
-Drum is a car's instrument cluster laid over the map. A binnacle is docked to the bottom edge of the screen, a rally roadbook to the top, and between them the map is the windscreen. Everything Drum draws is a dark, backlit instrument: a needle-style speed dial, a rolling odometer with a silver tenths wheel, tell-tale lamps that light up only when something needs you, and keys that press down like physical buttons.
+Milestone is a car's instrument cluster laid over the map. A binnacle is docked to the bottom edge of the screen, a rally roadbook to the top, and between them the map is the windscreen. Everything Milestone draws is a dark, backlit instrument: a needle-style speed dial, a rolling odometer with a silver tenths wheel, tell-tale lamps that light up only when something needs you, and keys that press down like physical buttons.
 
 The phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that moves unless a value changed. Panels stay dark day and night; only the map switches (OpenFreeMap "liberty" by day, "fiord" from sunset to sunrise where you are, worked out from your position; the iPhone's dark mode decides only until there is a position). The user found the near-black "dark" map too dark, so dark stays a blue-grey, never black.
 
@@ -180,7 +180,7 @@ The design was chosen by mixing three explored directions: the Odometer's colour
 
 ## Colors
 
-A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, and real road-sign colours where Drum copies a real sign.
+A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, and real road-sign colours where Milestone copies a real sign.
 
 ### Primary
 - **Backlight Amber** (`backlight-amber`): the distance to the next turn, the arrival time, the time-left gauge, the lit speed segments under the limit, a lit tell-tale lamp, the selected route chip, the Go key, the focus ring and the caret. **Amber Edge** (`amber-edge`) is the pressed-down lip of the Go key only.
