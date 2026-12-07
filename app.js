@@ -526,6 +526,7 @@ async function weather(t) {
       return { at, eta, code: f.hourly.weather_code[h], vis: f.hourly.visibility?.[h] ?? Infinity, temp: f.hourly.temperature_2m[h], p: s[k] };
     });
     t.weather = weatherEvents(samples).map(w => ({ ...w, town: nearestTown(w.p) }));
+    t.temps = samples.map(x => [x.at, x.temp]);
     const end = samples.at(-1);
     t.arrivalWx = `${dest.name.split(',')[0]} ${Math.round(end.temp)}°${wxKind(end.code, end.vis) ? `, ${WX[wxKind(end.code, end.vis)].toLowerCase()}` : ''}`;
     if (!driving) showTrip(t.total, t.time);
@@ -792,8 +793,25 @@ function drive(c) {
   // comes only with the turn onto it, so a later step on the same street (a roundabout) keeps it.
   const past = t.steps.filter(x => x.routeOffsetInMeters <= at.along + 10), cur = past.at(-1);
   const nums = cur?.roadNumbers ?? past.findLast(x => cur?.street && x.street === cur.street && x.roadNumbers)?.roadNumbers;
-  const road = cur?.street?.replace(/^Strada /, 'Str. ').replace(/^Bulevardul /, 'Bd. ') ?? '';
-  if (road + nums !== t.road) { t.road = road + nums; $('#road').replaceChildren(road, ...shields(nums)); }
+  // Out of town it reads like a distance sign instead: the next town on the route (7000+ people) and how far.
+  if (!t.signs && TOWNS.length) t.signs = alongRoute(t.points, t.cum, TOWNS.map(([n, lat, lon]) => [lat, lon, n]), 3000);
+  const town = !t.urban?.some(x => x.startPointIndex <= at.index && at.index < x.endPointIndex) && t.signs?.find(x => x.at > at.along);
+  const road = town ? `${town.v} ${Math.max(1, Math.round((town.at - at.along) / 1000))}`
+    : cur?.street?.replace(/^Strada /, 'Str. ').replace(/^Bulevardul /, 'Bd. ') ?? '';
+  if (road + nums !== t.road) {
+    t.road = road + nums;
+    $('#road').replaceChildren(road, ...(town ? [Object.assign(document.createElement('small'), { textContent: ' km' })] : []), ...shields(nums));
+  }
+  // The outside temperature where you are now (the forecast along the route), with the ice warning at 3° like a car's.
+  const tp = t.temps ?? [], j = tp.findIndex(x => x[0] > at.along);
+  const deg = !tp.length ? null : j < 1 ? tp.at(j)[1] : tp[j - 1][1] + (tp[j][1] - tp[j - 1][1]) * (at.along - tp[j - 1][0]) / (tp[j][0] - tp[j - 1][0]);
+  const temp = deg == null ? '' : `${Math.round(deg)}°`, ice = deg != null && deg <= 3;
+  if (temp + ice !== t.temp) {
+    t.temp = temp + ice;
+    $('#temp').classList.toggle('ice', ice);
+    $('#temp').title = ice ? 'Ice possible' : 'Outside temperature';
+    $('#temp b').textContent = temp;
+  }
 
   // Turn-by-turn.
   const step = t.steps.find(x => x.routeOffsetInMeters > at.along);

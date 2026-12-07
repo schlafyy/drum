@@ -160,6 +160,8 @@ test('speed cameras on the route', () => {
   assert.equal(got.length, 1);
   assert.equal(got[0].v, 50);
   assert.ok(Math.abs(got[0].at - 4270) < 100, String(got[0].at));
+  // a town 2.2 km off the road (beyond the old 0.01° box) still counts when `near` is 3 km
+  assert.deepEqual(alongRoute(road, cumulative(road), [[46.02, 23.055, 'Town']], 3000).map(x => x.v), ['Town']);
 });
 test('sun up or down in Cluj', () => {
   assert.equal(sunUp(Date.UTC(2026, 11, 3, 10), 46.77, 23.6), true);   // noon local

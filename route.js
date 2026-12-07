@@ -252,7 +252,7 @@ export function weatherEvents(samples) {
 // as { at: metres along, v: value }, in order.
 export function alongRoute(points, cum, cams, near = 40) {
   if (points.length < 2) return [];
-  const lats = points.map(p => p.latitude), lons = points.map(p => p.longitude), pad = 0.01;
+  const lats = points.map(p => p.latitude), lons = points.map(p => p.longitude), pad = Math.max(0.01, near / 70000); // 1° lon ≈ 76 km here
   const [s, n, w, e] = [Math.min(...lats) - pad, Math.max(...lats) + pad, Math.min(...lons) - pad, Math.max(...lons) + pad];
   return cams.filter(([lat, lon]) => lat > s && lat < n && lon > w && lon < e)
     .map(([lat, lon, v]) => ({ ...locate(points, cum, { latitude: lat, longitude: lon }), v }))
