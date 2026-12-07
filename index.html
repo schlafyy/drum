@@ -136,10 +136,11 @@
   /* the road you're on, like the last line of a road sign; lit lamps take its place */
   #road { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 20px; font-weight: 600; line-height: 1.25; }
   #road .shield { margin: 0 0 0 6px; font-size: 14px; line-height: 1.3; vertical-align: 2px; }
-  #roadrow { display: flex; align-items: flex-start; gap: 10px; }
+  #roadrow { display: flex; align-items: center; gap: 12px; }
   #road { flex: 1; min-width: 0; }
   /* outside temperature, at the right like a car's cluster; amber with a snowflake at 3° and below (ice possible) */
-  #temp { flex: none; display: flex; align-items: center; gap: 3px; font-size: 20px; line-height: 1.25; color: var(--dim); }
+  #temp { flex: none; display: flex; align-items: center; gap: 5px; align-self: stretch; padding-left: 12px; border-left: 1px solid var(--bezel); font-size: 20px; line-height: 1.25; color: var(--dim); }
+  #temp:empty, #temp:not(:has(b:not(:empty))) { display: none; }
   #temp .i { display: none; width: 18px; height: 18px; } #temp.ice { color: var(--amber); } #temp.ice .i { display: block; }
   #lamps:not(:has(.lamp.on)), #lamps:has(.lamp.on) ~ #roadrow { display: none; }
   #elev, #dtime { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; color: var(--dim); } #elev .i { width: 18px; height: 18px; align-self: center; }
