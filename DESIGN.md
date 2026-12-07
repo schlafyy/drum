@@ -165,16 +165,16 @@ components:
 
 **Creative North Star: "The Night Cluster"**
 
-Milestone is a car's instrument cluster laid over the map. A binnacle is docked to the bottom edge of the screen, a rally roadbook to the top, and between them the map is the windscreen. Everything Milestone draws is a dark, backlit instrument: a needle-style speed dial, a rolling odometer with a silver tenths wheel, tell-tale lamps that light up only when something needs you, and keys that press down like physical buttons.
+Milestone is a car's instrument cluster laid over the map. A binnacle is docked to the bottom edge of the screen, a rally roadbook to the top, and between them the map is the windscreen. Everything Milestone draws is a dark, backlit instrument: a big digital speedo beside the limit sign, a rolling odometer with a silver tenths wheel, tell-tale lamps that light up only when something needs you, and keys that press down like physical buttons.
 
-The phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that moves unless a value changed. Panels stay dark day and night; only the map switches (OpenFreeMap "liberty" by day, "fiord" from sunset to sunrise where you are, worked out from your position; the iPhone's dark mode decides only until there is a position). The user found the near-black "dark" map too dark, so dark stays a blue-grey, never black.
+The phone is in a mount, the driver has a second at most, and the light changes from noon sun to a dark mountain road. So the system is built for the glance, not for reading: big condensed numerals, one accent colour with a fixed meaning, controls the size of a thumb, and nothing that moves unless a value changed. Panels stay dark day and night; only the map switches (OpenFreeMap "liberty" by day, the same map recoloured navy from sunset to sunrise where you are, worked out from your position; the iPhone's dark mode decides only until there is a position). The user found the near-black "dark" map too dark, so night stays a blue-grey, never black.
 
-The design was chosen by mixing three explored directions: the Odometer's colours and dashboard, the Roadbook's top card (this turn and the next, with tulip diagrams and "at km" odometer readings), and the Signpost's list of towns ahead.
+The design was chosen by mixing three explored directions: the Odometer's colours and dashboard, the Roadbook's top card (this turn and the next, with tulip diagrams and "at km" odometer readings), and the Signpost's towns ahead (now the towns marked on the map while you choose a route, and the distance sign beside the speed).
 
 **Key Characteristics:**
 - A binnacle docked to the bottom edge, a roadbook docked to the top, the map between them.
 - Amber means "read this first"; red means "act now"; road shields keep their real colours.
-- Instruments behave like instruments: the dial's segments light up as the number counts, the odometer wheels roll forward, lamps are dark until lit.
+- Instruments behave like instruments: the speed counts 1 by 1, the odometer wheels roll forward, lamps are dark until lit.
 - Thumb-sized keys (50px) that press down, drawn line icons in one 2px stroke.
 - Silent: no voice at all. Everything is shown, never spoken; a speed camera close by gets a big on-screen alert instead.
 
@@ -183,7 +183,7 @@ The design was chosen by mixing three explored directions: the Odometer's colour
 A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, and real road-sign colours where Milestone copies a real sign.
 
 ### Primary
-- **Backlight Amber** (`backlight-amber`): the distance to the next turn, the arrival time, the time-left gauge, the lit speed segments under the limit, a lit tell-tale lamp, the selected route chip, the Go key, the focus ring and the caret. **Amber Edge** (`amber-edge`) is the pressed-down lip of the Go key only.
+- **Backlight Amber** (`backlight-amber`): the distance to the next turn, the arrival time, a lit tell-tale lamp, the outside temperature at 3° and below (ice possible), the selected route chip, the Go key, the focus ring and the caret. **Amber Edge** (`amber-edge`) is the pressed-down lip of the Go key only.
 
 ### Neutral
 - **Cluster** (`cluster`): every panel: the binnacle, the roadbook, search, menus and toasts.
@@ -194,10 +194,10 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 - **Lamp Off** (`lamp-off`): an unlit tell-tale, barely visible until it lights up.
 - **Wheel Silver** (`wheel-silver`): the shading on the odometer's tenths wheel, which is silver with dark digits, as on a real odometer.
 - **Dial White** (`dial-white`): primary text, icons and tulip diagrams.
-- **Label Grey** (`label-grey`): units and secondary lines. It passes 4.5:1 on Cluster.
+- **Label Grey** (`label-grey`): units and secondary lines, and the outside temperature above 3°. It passes 4.5:1 on Cluster.
 
 ### Alarm
-- **Alarm Red** (`alarm-red`): over the speed limit (the arc and number turn red), severe incidents (closures, accidents, major jams), the End key.
+- **Alarm Red** (`alarm-red`): over the speed limit (the speed number turns red), severe incidents (closures, accidents, major jams), the End key.
 
 ### Real signs
 - **Sign Red** (`sign-red`): the ring of the speed-limit sign (white disc, red ring, black number in **Sign Ink** (`sign-ink`)).
@@ -217,13 +217,13 @@ A night instrument panel: deep blue-grey metal, one warm backlight, one alarm, a
 
 ### Hierarchy
 - **Turn** (700, 40px, tabular): the distance to the next turn, with its unit at 22px. The largest thing on screen while driving.
-- **Speed** (700, 32px, tabular): your speed inside the dial.
+- **Speed** (700, 52px, tabular): your speed, beside the limit sign.
 - **Gauge** (700, 34px, tabular): the three route-preview gauges (time left, arrival, km to go).
-- **Trip** (700, 22px, tabular): the altitude and average speed above the lamps, with Label Grey units ("m", "km/h avg").
+- **Trip** (700, 22px, tabular): the trip line (altitude, time left, arrival, km to go), with Label Grey units ("m", "min", "km").
 - **Card Title** (700, 26px): "Time card" at the top of the trip summary.
 - **Wheel** (700, 21px, tabular): odometer digits.
 - **Sign** (700, 22px, tabular): destination km, summary values, sheet titles.
-- **Town** (600, 20px): the destination name while driving.
+- **Town** (600, 20px): the road you're on or the next town, and the outside temperature, beside the speed while driving.
 - **Instruction** (500, 19px, 1.2): the turn message, the search field, keys.
 - **Row** (500, 18px): list rows and summary labels.
 - **Body** (500, 17px): default text.
@@ -274,7 +274,7 @@ A rally roadbook docked at the top: a grid of cells split by Bezel lines.
 - **Tulip:** you enter from the dot at the bottom and leave along the arrow. Turns show the road you leave as a faint stub, roundabouts a ring, U-turns a hook, arrival an amber ring.
 
 ### Speed (signature)
-A big number (52px, Dial White, Alarm Red with "+12 km/h" under it when more than 5 km/h over), with the limit sign beside it, like a car's digital speedo; no arc. The number counts 1 by 1 to each new GPS speed (900ms; instant under reduced motion). Where TomTom has no sign for the road, the sign shows Romania's default (motorway 130, in town 50, elsewhere 90) at 70% opacity, so an estimate never passes for a real sign. The rest of the row shows the road you're on (Town weight, 20px, up to 2 lines; "Str." and "Bd." shortened as on Romanian signs; its DN, DJ or E number as a shield), named at the last turn you passed. Out of town (outside TomTom's urban sections) it reads like a distance sign instead: the next town on the route with 7000+ people and its km ("Turda 17 km", km in Dim), still with the road's shields. At the right, the outside temperature where you are (Open-Meteo's forecast along the route, in Dim), turning Amber with a snowflake at 3° and below, where a car warns of possible ice. When a tell-tale lamp lights, the lamps take the place of the whole line. Average speed is not on the panel: the time card at the end gives it per stage and for the whole trip. Altitude sits in the bottom row, next to the odometer.
+A big number (52px, Dial White, Alarm Red with "+12 km/h" under it when more than 5 km/h over), with the limit sign beside it, like a car's digital speedo; no arc. The number counts 1 by 1 to each new GPS speed (900ms; instant under reduced motion). Where TomTom has no sign for the road, the sign shows Romania's default (motorway 130, in town 50, elsewhere 90) at 70% opacity, so an estimate never passes for a real sign. The rest of the row shows the road you're on (Town weight, 20px, up to 2 lines; "Str." and "Bd." shortened as on Romanian signs; its DN, DJ or E number as a shield), named at the last turn you passed. Out of town (outside TomTom's urban sections) it reads like a distance sign instead: the next town on the route with 7000+ people and its km ("Turda 17 km", km in Label Grey), still with the road's shields. At the right, the outside temperature where you are (Open-Meteo's forecast along the route, for when you're there, in Label Grey), turning amber with a snowflake at 3° and below, where a car warns of possible ice. Below zero it takes a real minus sign a thin space from the number ("− 4°"), since Barlow's hyphen sits on the digit. When a tell-tale lamp lights, the lamps take the place of the whole line. Average speed is not on the panel: the time card at the end gives it per stage and for the whole trip. Altitude sits in the bottom row, next to the odometer.
 
 ### Odometer
 Five wheels in a Gauge Black recess: four km digits on black wheels, then the tenths on a silver wheel. Wheels roll forward when a digit changes (0.5s ease-out; off under reduced motion). The same odometer opens the trip summary.
@@ -302,10 +302,6 @@ Invisible until lit, like a car's warning lights; each shows an icon, what it is
 - **No GPS:** a crossed-out target and "No GPS" after 12 s without a position while driving; the speed shows "–". Always first, so it keeps its words.
 - **Traffic:** amber (red if severe) within 10 km of an incident, with the incident's icon.
 - **Speed camera:** within 1.5 km of a fixed camera on the route (OpenStreetMap data). Closer (20 s away, at least 300 m) the lamp gives way to the camera alert.
-
-### Camera alert
-
-A Cluster panel under the roadbook, in the faster-route offer's place (the offer sits on top if both show): a 44px camera icon, "Speed camera" in Ink, the distance in 40px amber numbers (the turn distance size) ("here" within 30 m), and the camera's limit sign (58px, the dial's sign enlarged; the road's limit when the camera has none). A 2px amber border that pulses three times as it appears (not with reduced motion). Red border, icon and distance while you are more than 5 km/h over the limit, the dial's leeway. Silent, gone 30 m past the camera.
 - **Weather:** rain, snow, fog or thunderstorm icon when the forecast for the road you'll reach within ~30 minutes is bad.
 - **Rail:** a train front within 800 m of a level crossing on the route (OpenStreetMap, active lines only). Most Romanian crossings have no barrier; a tap says "no barrier or lights", "lights but no barrier" or "with a barrier" where OpenStreetMap knows (about 1 in 8).
 - **Low sun:** a sun on the horizon within 10 km of where the road heads, for 1 km or more, within 25° of a sun under 15° ("now" while it does). Worked out from the time and the road, so hills and clouds that hide the sun aren't known.
@@ -313,8 +309,12 @@ A Cluster panel under the roadbook, in the faster-route offer's place (the offer
 - **Break:** a cup with the driving time ("2:05") after 2 hours without a 10-minute stop.
 The lamps have the row beside the speed, so all of them show together; when the row fills, the farthest lamps drop their word first, then their distance too (the nearest keeps its distance).
 
+### Camera alert
+
+A Cluster panel under the roadbook, in the faster-route offer's place (the offer sits on top if both show): a 44px camera icon, "Speed camera" in Ink, the distance in 40px amber numbers (the turn distance size) ("here" within 30 m), and the camera's limit sign (58px, the dial's sign enlarged; the road's limit when the camera has none). A 2px amber border that pulses three times as it appears (not with reduced motion). Red border, icon and distance while you are more than 5 km/h over the limit, the dial's leeway. Silent, gone 30 m past the camera.
+
 ### Altitude profile
-On the route preview: a filled Label Grey silhouette of the route's height with the highest point beside it, hidden on routes with less than 100 m of climb. While driving the silhouette is gone, to give the map room; the current altitude (read from the same profile) sits after the lamps as a mountain icon and a plain number, "427 m".
+On the route preview: a filled Label Grey silhouette of the route's height with the highest point beside it, hidden on routes with less than 100 m of climb. While driving the silhouette is gone, to give the map room; the current altitude (read from the same profile) sits in the trip line next to the odometer, as a mountain icon and a plain number, "427 m".
 
 ### Trip line
 The odometer and the altitude on the left; the time left (white, "16 min" or "1:05 h"), the arrival time in amber and the km to go on the right. When a long mountain trip overflows a small phone, the altitude drops its icon and unit, then gives way; time left and arrival always stay. Times left and arrival times (here, the gauges and the route chips) use your own pace: the middle of how long your last 20 trips without stops really took against TomTom's time at Go, from 5 such trips on, never more than 15% either way. The destination's name was dropped to give the odometer this row and the map another line (the search field and the roadbook's arrival already name it). The towns ahead were dropped before that, for the same reason.
@@ -328,7 +328,7 @@ The towns the chosen route goes through are marked on the map itself while you c
 - **Search:** a Cluster panel, Dial White 19px text, Label Grey placeholder "Where to?", amber caret, a Label Grey line × to clear.
 
 ### Sheets (menu, fuel, trips, trip summary)
-A Cluster dialog with list rows divided by Bezel. The menu holds Trips, Car (LPG and petrol use, for trip costs), Record my drives, Send recorded drives (the last 5, each its own file), Back up (all trips and settings to a file, with the date of the last one; a weekly reminder toast once there are trips and no backup for 14 days), Restore a backup, Rovinietă (the day it runs out; tapping Go in its last 3 days or after shows a reminder), Debug (which also shows the error log) and the TomTom key. The time card of a trip has "Where you parked": where the car stopped on arriving (or where End was tapped), shown on the map as an amber P pin until the next Go. Arrival counts at the end of the route or within 150 m of the place (car parks), and the time card ends when you stopped there, not when End is tapped; once arrived, driving on past the end of the route never says "Rerouting". A drive Safari interrupts is saved; on reopening, a "Drive in progress" sheet offers Continue to the destination or End it (keeps the trip and shows its time card). Debug pretends the phone is at the map centre and drives the route by itself (1×, 4× or 16× the speed limit, as a time-lapse: a fix per pretend second and the clock and car motion sped up to match, so corners look as they will on the road; pause, wrong turn); its position is an amber dot with a Cluster ring, and while it runs a play-icon button in the driving row reopens it, since the menu is hidden while driving. Pretend drives show the time card but are not kept. The fuel list marks the cheapest LPG with a small amber "cheapest LPG". Trips opens with a map of Romania's 42 counties, visited ones filled amber, with the roads you've driven drawn on it in Dial White, and a "Your roads on the map" row that draws them on the real map in amber with a navy edge (like the route line, thinner) until you pick a route or tap "Hide your roads". Roads are kept from Dec 2026 on (a point every 150 m). Tapping a trip reopens its time card.
+A Cluster dialog with list rows divided by Bezel. The menu holds Trips, Car (LPG and petrol use, for trip costs), Record my drives, Send recorded drives (the last 10, each its own file), Back up (all trips and settings to a file, with the date of the last one; a weekly reminder toast once there are trips and no backup for 14 days), Restore a backup, Rovinietă (the day it runs out; tapping Go in its last 3 days or after shows a reminder), Debug (which also shows the error log) and the TomTom key. The time card of a trip has "Where you parked": where the car stopped on arriving (or where End was tapped), shown on the map as an amber P pin until the next Go. Arrival counts at the end of the route or within 150 m of the place (car parks), and the time card ends when you stopped there, not when End is tapped; once arrived, driving on past the end of the route never says "Rerouting". A drive Safari interrupts is saved; on reopening, a "Drive in progress" sheet offers Continue to the destination or End it (keeps the trip and shows its time card). Debug pretends the phone is at the map centre and drives the route by itself (1×, 4× or 16× the speed limit, as a time-lapse: a fix per pretend second and the clock and car motion sped up to match, so corners look as they will on the road; pause, wrong turn); its position is an amber dot with a Cluster ring, and while it runs a play-icon button in the driving row reopens it, since the menu is hidden while driving. Pretend drives show the time card but are not kept. The fuel list marks the cheapest LPG with a small amber "cheapest LPG". Trips opens with a map of Romania's 42 counties, visited ones filled amber, with the roads you've driven drawn on it in Dial White, and a "Your roads on the map" row that draws them on the real map in amber with a navy edge (like the route line, thinner) until you pick a route or tap "Hide your roads". Roads are kept from Dec 2026 on (a point every 150 m). Tapping a trip reopens its time card.
 
 ### Time card (signature)
 The end-of-trip summary, laid out like a rally time card in the cluster's own colours: a Cluster dialog titled "Time card" with the route and day under it in Label Grey. A table of stages (a stage ends at each stop on the route and at every break of 10 minutes or more, named after the nearest town) runs edge to edge, ruled with 2px Label Grey lines at the header and Total and 1px Bezel lines between rows; the km column is bold 20px. If you arrived, an amber rubber stamp, rotated -8 degrees in the top corner, says how early or late you were against the first estimate; it is the card's one amber value. Top speed, highest point, the trip's LPG cost and the counties sit in one Label Grey line under the table.

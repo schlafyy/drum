@@ -1280,7 +1280,7 @@ async function saveRec() {
   try {
     const c = await caches.open('drum-rec');
     await c.put(name, new Response(body, { headers: { 'Content-Type': 'application/json' } }));
-    for (const old of (await c.keys()).slice(0, -5)) await c.delete(old); // the 5 latest drives; keys come oldest first
+    for (const old of (await c.keys()).slice(0, -10)) await c.delete(old); // the 10 latest drives; keys come oldest first
   } catch {}
 }
 let recFiles = []; // loaded when the menu opens: iPhone only allows sharing right after a tap, with no waiting in between
@@ -1343,7 +1343,7 @@ $('#menu').onclick = () => (loadRec(), sheet('Milestone', [
     if (localStorage.rec) delete localStorage.rec; else localStorage.rec = '1';
     $('#menu').onclick();
   }),
-  listItem([icon('share', 'lead'), 'Send recorded drives'], 'The last 5, as files to replay on a computer', sendRec),
+  listItem([icon('share', 'lead'), 'Send recorded drives'], 'The last 10, as files to replay on a computer', sendRec),
   listItem([icon('share', 'lead'), 'Back up'], backupText(), backup),
   listItem([icon('download', 'lead'), 'Restore a backup'], 'Replaces what’s on this phone', restore),
   listItem([icon('sim', 'lead'), 'Debug'], sim ? 'Pretending: GPS is simulated' : 'Pretend position and drives', showDebug),
