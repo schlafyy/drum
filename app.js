@@ -788,6 +788,13 @@ function drive(c) {
   }
   fitLamps();
 
+  // The road you're on: TomTom names the road after each turn, so it's the one named at the last turn passed. Its number
+  // comes only with the turn onto it, so a later step on the same street (a roundabout) keeps it.
+  const past = t.steps.filter(x => x.routeOffsetInMeters <= at.along + 10), cur = past.at(-1);
+  const nums = cur?.roadNumbers ?? past.findLast(x => cur?.street && x.street === cur.street && x.roadNumbers)?.roadNumbers;
+  const road = cur?.street?.replace(/^Strada /, 'Str. ').replace(/^Bulevardul /, 'Bd. ') ?? '';
+  if (road + nums !== t.road) { t.road = road + nums; $('#road').replaceChildren(road, ...shields(nums)); }
+
   // Turn-by-turn.
   const step = t.steps.find(x => x.routeOffsetInMeters > at.along);
   if (step) {

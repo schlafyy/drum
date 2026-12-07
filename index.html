@@ -133,6 +133,10 @@
   .odo .s { display: flex; flex-direction: column; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
   .odo .s span { height: 28px; display: grid; place-content: center; font-size: 21px; font-weight: 700; }
   #lamps { display: flex; align-items: center; gap: 6px; min-height: 34px; overflow: hidden; }
+  /* the road you're on, like the last line of a road sign; lit lamps take its place */
+  #road { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 20px; font-weight: 600; line-height: 1.25; }
+  #road .shield { margin: 0 0 0 6px; font-size: 14px; line-height: 1.3; vertical-align: 2px; }
+  #lamps:not(:has(.lamp.on)), #lamps:has(.lamp.on) ~ #road { display: none; }
   #elev, #dtime { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; color: var(--dim); } #elev .i { width: 18px; height: 18px; align-self: center; }
   #elev[hidden] { display: none; }
   #dtime b { color: var(--ink); }
@@ -290,6 +294,7 @@
         <button id="llpg" class="lamp" aria-label="Last LPG for a long way"><svg class="i" aria-hidden="true"><use href="#i-fuel"/></svg><span></span></button>
         <span id="lbreak" class="lamp" title="Time for a break"><svg class="i" aria-hidden="true"><use href="#i-coffee"/></svg><span></span></span>
       </div>
+      <div id="road"></div>
     </div>
   </div>
   <div id="warn"></div>
