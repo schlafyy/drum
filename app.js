@@ -835,9 +835,10 @@ for (const t of ['touchend', 'touchcancel', 'mouseup']) addEventListener(t, e =>
   touching = !!e.touches?.length;
   if (!touching && driving && !following) { clearTimeout(backTimer); backTimer = setTimeout(recentre, 10000); }
 }, { passive: true });
-// You: a small 3D-rendered car seen from behind and above, at the map camera's angle (car.png, made with kiln + Blender).
-// It stands upright facing the camera; following, the map turns so the car always drives up the screen.
-const arrow = new maplibregl.Marker({ element: Object.assign(document.createElement('img'), { className: 'car', src: 'car.png', alt: '' }),
+// You: a small 3D-rendered car seen from behind and above, at the map camera's angle (made with kiln + Blender, art/).
+// car-turns.webp holds it turned on the spot every 5° (12 a row): turning, it shows the car's real side coming into view,
+// as a car turning on the road does. Spinning one picture flat on the screen made it look like it was leaning over.
+const arrow = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'car' }),
   rotationAlignment: 'viewport', pitchAlignment: 'viewport', subpixelPositioning: true }); // otherwise it moves in whole-pixel steps
 Object.entries({ role: 'img', 'aria-label': 'Your car' }).forEach(([k, v]) => arrow.getElement().setAttribute(k, v)); // MapLibre calls every marker a button
 function glideFix(c, at) {
@@ -917,7 +918,9 @@ function glideFrame(now) {
   const still = g.cam && arrow.getElement().isConnected && cam.every((v, i) => Math.abs(v - g.cam[i]) < [1e-7, 1e-7, .02, .001, .5, .5, .02, .02, .5][i]);
   if (!still) {
     g.cam = cam;
-    arrow.setLngLat([g.lon, g.lat]).setRotation(g.bearing - map.getBearing());
+    const turn = ((g.bearing - map.getBearing()) % 360 + 360) % 360, pic = Math.round(turn / 5) % 72; // to the right of straight up
+    arrow.setLngLat([g.lon, g.lat]).setRotation(((turn - pic * 5 + 180) % 360) - 180); // the last ±2.5° turn the picture: no steps
+    if (pic !== g.pic) { g.pic = pic; arrow.getElement().style.backgroundPosition = `${-(pic % 12) * 69}px ${-Math.floor(pic / 12) * 56}px`; }
     if (!arrow.getElement().isConnected) arrow.addTo(map);
   }
   if (following && !touching && !still) map.jumpTo({ center: [g.lon + g.cLon, g.lat + g.cLat], bearing: g.camBearing, pitch: 50, zoom: g.zoom, padding: { ...g.padNow } });

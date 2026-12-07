@@ -25,5 +25,4 @@ model("car",
   sym("x", box(0.3, 0.1, 0.06, { mat: "tail", bevel: 0.02, pos: [0.6, 0.7, -2.0] })),
 )
 
-// Render: KILN render car.kx.js car --out behind.png --size 600x600 --yaw 180 --pitch 40 --transparent --no-ground
-// then crop to the car and scale to 96px wide as ../car.png (3x of the 32px it's shown at).
+// The map marker is made from this in car-turns.kx.js.

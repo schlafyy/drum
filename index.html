@@ -67,7 +67,7 @@
   #info { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--dim); font-size: 16px; }
   #info .late { color: var(--amber); }
   #limit.guess { opacity: .7; } /* Romania's default for the road, not a real sign: a little faded */
-  .car { width: 32px; height: 45px; filter: drop-shadow(0 3px 3px #0a0f1a8c); } /* you, while driving: car.png is the 3x render */
+  .car { width: 69px; height: 56px; background: url(car-turns.webp) 0 0 / 828px 336px; filter: drop-shadow(0 3px 3px #0a0f1a8c); } /* you, while driving: 72 turns at 3x, 12 a row */
   body.driving .maplibregl-user-location-dot, body.driving .maplibregl-user-location-accuracy-circle, body.driving .simdot { display: none; } /* the car shows where you are */
   .simdot { width: 18px; height: 18px; border-radius: 50%; background: var(--amber); border: 3px solid var(--cluster); }
   body.sim .maplibregl-user-location-dot, body.sim .maplibregl-user-location-accuracy-circle { display: none; } /* the real position, ignored while simulating */
